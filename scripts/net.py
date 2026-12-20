@@ -14,6 +14,7 @@ import ssl
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -21,7 +22,7 @@ from typing import Any
 
 USER_AGENT = "gold-digger/2.0 (https://github.com/jaimeramiro-dev/gold-digger)"
 DEFAULT_TIMEOUT = 8  # seconds
-CACHE_DIR = Path(os.path.expanduser("~/.claude/gold-digger/cache"))
+CACHE_DIR = Path(os.environ.get("GOLD_DIGGER_CACHE") or os.path.expanduser("~/.claude/gold-digger/cache"))
 
 _SSL_CTX = ssl.create_default_context()
 
@@ -30,17 +31,28 @@ def warn(msg: str, tag: str = "gold-digger") -> None:
     print(f"[{tag}] WARNING: {msg}", file=sys.stderr)
 
 
-def fetch_bytes(url: str, headers: dict | None = None, timeout: float = DEFAULT_TIMEOUT) -> bytes:
+def fetch_bytes(url: str, headers: dict | None = None, timeout: float = DEFAULT_TIMEOUT, data: bytes | None = None) -> bytes:
     hdrs = {"User-Agent": USER_AGENT}
     if headers:
         hdrs.update(headers)
-    req = urllib.request.Request(url, headers=hdrs)
-    with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CTX) as resp:
-        return resp.read()
+    req = urllib.request.Request(url, data=data, headers=hdrs)
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CTX) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as e:
+            # Several needs at once can trip a per-minute limit (GitHub answers 403). Wait it
+            # out: a source lost to a limit looks exactly like "nothing exists" to the reader.
+            if attempt == 2 or not (e.code == 429 or (e.code == 403 and e.headers.get("x-ratelimit-remaining") == "0") or
+                                    (e.code == 403 and e.headers.get("retry-after"))):
+                raise
+            reset = float(e.headers.get("x-ratelimit-reset") or 0) - time.time()
+            time.sleep(min(65, max(float(e.headers.get("retry-after") or 0), reset, 5 * (attempt + 1))))
+    raise AssertionError("unreachable")
 
 
-def fetch_json(url: str, headers: dict | None = None, timeout: float = DEFAULT_TIMEOUT) -> Any:
-    return json.loads(fetch_bytes(url, headers, timeout))
+def fetch_json(url: str, headers: dict | None = None, timeout: float = DEFAULT_TIMEOUT, data: bytes | None = None) -> Any:
+    return json.loads(fetch_bytes(url, headers, timeout, data))
 
 
 def qs(params: dict) -> str:

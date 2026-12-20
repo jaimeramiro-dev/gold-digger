@@ -37,6 +37,8 @@ def flatten(output: dict) -> list[dict]:
     one, else interleaved across sources and queries so no source hides the others."""
     if output.get("ranked"):
         return output["ranked"]
+    if output.get("needs"):
+        return output["needs"][0]["ranked"]
     lists = [items for q in output.get("queries", []) for items in q["results"].values()]
     seen, flat = set(), []
     for item in itertools.chain.from_iterable(itertools.zip_longest(*lists)):
@@ -47,6 +49,8 @@ def flatten(output: dict) -> list[dict]:
 
 
 def identity(item: dict) -> str:
+    if item.get("kind") == "model":  # its URL is the marketplace we read it from, not its maker
+        return item["name"].lower()
     return " ".join(str(item.get(f) or "") for f in IDENTITY_FIELDS).lower()
 
 
@@ -56,16 +60,25 @@ def brands_in(item: dict, expect: list[str]) -> set[str]:
 
 
 def run(scripts: str, out: str, only: str | None) -> None:
-    needs = [n for n in json.loads((HERE / "needs.json").read_text())["needs"] if not only or n["id"] == only]
+    needs = [n for n in json.loads((HERE / "needs.json").read_text())["needs"] if not only or only in (n["id"], n["split"])]
     results = {}
     for n in needs:
         cmd = [sys.executable, f"{scripts}/catalog.py", "search"]
         for q in n["queries"]:
             cmd += ["-q", q]
-        started = time.time()
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
-        secs = round(time.time() - started, 1)
-        output = json.loads(p.stdout) if p.returncode == 0 else {"crash": p.stderr[-500:]}
+        # A rate limit is our fault, not the version's: wait and retry until every source
+        # answered, so each version is scored on its full output.
+        for attempt in range(6):
+            started = time.time()
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+            secs = round(time.time() - started, 1)
+            output = json.loads(p.stdout) if p.returncode == 0 else {"crash": p.stderr[-500:]}
+            errors = [e for q in output.get("queries", []) + output.get("needs", []) for e in q["errors"].values()]
+            if not errors and "HTTP Error 4" not in p.stderr.replace("HTTP Error 404", ""):
+                break
+            time.sleep(30)
+        else:
+            print(f"{n['id']}: still failing: {errors}", file=sys.stderr)
         results[n["id"]] = {"seconds": secs, "chars": len(p.stdout), "output": output}
         print(f"{n['id']:20} {secs:6}s {len(p.stdout):7} chars", file=sys.stderr)
     Path(out).write_text(json.dumps(results))
@@ -142,7 +155,7 @@ if __name__ == "__main__":
     r = sub.add_parser("run")
     r.add_argument("--scripts", default=str(HERE.parent / "scripts"))
     r.add_argument("--out", required=True)
-    r.add_argument("--only")
+    r.add_argument("--only", help="a need id, or dev / test")
     s = sub.add_parser("score")
     s.add_argument("paths", nargs="+")
     j = sub.add_parser("judge")

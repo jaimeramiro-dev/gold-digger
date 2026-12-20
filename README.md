@@ -97,6 +97,7 @@ GitHub limits are handled automatically if you have `GITHUB_TOKEN`, `GH_TOKEN`, 
 
 | You say | It does |
 | --- | --- |
+| *"What should I use for payments?"* / *"Supabase or Neon?"* | One pick, the runner-up and when it wins, and how to plug the pick into Claude |
 | *"Build my portfolio"* / *"What am I missing?"* | Needs → audit what you have → live search → keep / add / swap / drop per need |
 | *"Audit my setup"* / *"What can I drop?"* | Same run, focused on what's surplus |
 | *"What's worth my attention?"* | Radar: this week's launches, judged against your portfolio — 1–3 moves or silence |
@@ -120,7 +121,7 @@ The scripts do the mechanical work — fetching, grouping clones, pulling audits
 
 ## Sources
 
-**Portfolio search (keyword, no date limit):** [skills.sh](https://skills.sh) search + security audits (the API behind `npx skills find`), the Official MCP Registry, GitHub, npm, Hacker News, and web search for everything that isn't in a registry — verified with a live check before it can be recommended.
+**Decide and portfolio search (keyword, no date limit):** products and services from practitioner-curated lists read live (developer-first SaaS, free tiers, self-hosted software, open-source alternatives, startup tools, AI tools, plus lists found for your topic on the spot), ranked by how established they are — Chrome usage data for their website, GitHub stars, how many lists agree, how many challengers name them as the one to beat. Each pick comes with what its own maker ships for agents: the official MCP server (domain-verified), skill and Claude plugin. Alongside: [skills.sh](https://skills.sh) with security audits, the Official MCP Registry, Anthropic's plugin marketplace, current AI models with live prices, and Hacker News launches.
 
 **Radar (what's new):** MCP Registry updates, GitHub (topics + your needs), Hacker News, release feeds for the AI labs and for whatever is in your stack.
 
