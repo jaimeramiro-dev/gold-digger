@@ -4,7 +4,8 @@ description: >
   Builds the best portfolio for someone's project — tools, products, services, software,
   MCPs, skills, connectors, AI models — from LIVE sources, never from model memory. Audits
   what you already have (what's surplus, what's missing), separates real gold from the
-  daily noise, and watches for new things that change the picture. Invoke with "build my
+  daily noise, and watches for new things that change the picture. Invoke with "what should I
+  use for <need>", "X or Y?", "best database / CRM / payments for my project", "build my
   portfolio", "audit my setup", "what am I missing", "what's redundant", "best stack for
   <project>", "what's worth my attention", "anything new for me", or "consider this: <link>".
 allowed-tools:
@@ -123,6 +124,7 @@ warez/piracy (filtered by the scout).
 
 | User says | Mode |
 |---|---|
+| "what should I use for X", "X or Y?", "which database / CRM / tool for…", "is there a skill or MCP for X" | **DECIDE** (one need) |
 | "build my portfolio", "best stack for X", "audit my setup", "what am I missing", "what's redundant / what can I drop", "analyze my workflow" | **PORTFOLIO** (main) |
 | "what's worth my attention", "anything new", "what's gold", "review my queue" | **RADAR** |
 | "consider this: <link>", "check this out: <url>" | **CAPTURE** |
@@ -252,14 +254,14 @@ Then go straight into the PORTFOLIO flow.
 
 4. SEARCH LIVE — for every need that is a GAP, or WEAK (covered by something
    unused, clunky, or a pain point), plus a light check on covered needs:
-   a. Catalog search, all needs in ONE call:
+   a. Catalog search, all needs in ONE call (see SEARCH below for what comes back):
       python3 ${CLAUDE_SKILL_DIR}/scripts/catalog.py search \
-        -q "<need query 1>" -q "<need query 2>" ... [--kinds skills,mcp,repos,npm,hn]
-      Pick --kinds by the need's layers (no npm for a non-JS project, etc.).
-      If a source appears under "errors", that source was NOT searched — never
-      conclude "nothing exists" from a failed source.
-   b. WebSearch for the layers no registry covers — products, SaaS, hosted services,
-      AI models/APIs, desktop software. Capability-phrased, current year, e.g.
+        --need "Payments=payments api|subscription billing|stripe alternative" \
+        --need "Voiceover=text to speech|ai voiceover" ...
+      If a source appears under a need's "errors", that source was NOT searched —
+      never conclude "nothing exists" from a failed source.
+   b. WebSearch only where the shortlist is thin or the need is local/niche (a country's
+      tax system, an industry's vertical software). Capability-phrased, current year, e.g.
       "best <capability> API 2026", "<capability> for <their product type>",
       "<current tool> alternative". Take candidates only from result pages,
       never from your memory.
@@ -291,6 +293,53 @@ Then go straight into the PORTFOLIO flow.
 When the user adopts a pick: give the exact install/connect steps for THEIR setup (e.g.
 `npx skills add owner/repo@skill -g -y`, `claude mcp add ...`, package install), where it
 plugs into their workflow, and what it replaces.
+
+---
+
+## SEARCH — what `catalog.py search` returns
+
+One `ranked` shortlist per need, every kind of thing mixed, best first:
+- `product` — SaaS, services, software and repositories, read live from practitioner-curated
+  lists (developer-first SaaS, free tiers for devs, self-hosted software, open-source
+  alternatives, startup tools, AI tools) plus lists found for the topic at query time, plus
+  GitHub. Market leaders the lists skip are recovered from challengers that name them
+  ("open-source alternative to HubSpot"); `replaces_it` counts those challengers.
+  Standing, all verbatim: `site_rank` (popularity bucket of its website in Chrome usage data —
+  1000 means top 1,000 sites; lower is bigger), `stars`, `lists` (independent lists naming it),
+  `type` (`service` = someone runs it for you, `open source` = you can run it).
+  `official_addons` — what the product's OWN maker ships for agents: `mcp` (registry domain
+  verified to be the product's domain), `skill` (published by the product's org), `plugin`
+  (Anthropic's official marketplace). These answer "is there a skill/MCP for this?".
+- `skill` — skills.sh, grouped across copies, with the publisher's GitHub stars, the skill's own
+  description, audit and `flags`. Skills not hosted on GitHub are dropped: their publisher can't
+  be checked, and some impersonate real vendors with ~90K fake installs.
+- `mcp` — official MCP registry (local mirror). `publisher` says whether the verified domain is
+  the product's own.
+- `plugin` — Anthropic's official Claude plugin marketplace, with the install command.
+- `model` — only when the need is an AI model: current models with live prices and release date.
+- `new` — Hacker News launches of the last year with real discussion. Newer than any list.
+
+Order inside `ranked` is a starting point, not a verdict: apply the rubric.
+
+---
+
+## DECIDE FLOW ("what should I use for X?")
+
+```
+1. FRAME — from the question and profile.yaml (if any): the need in one line, and the
+   constraints that change the answer (stack/language, region and data rules, budget,
+   hosted vs self-hosted, team skill). Ask ONLY if a missing fact would flip the answer.
+2. SEARCH — one call, 3–4 capability phrasings, plus "<current tool> alternative" if they
+   already use something:
+   python3 ${CLAUDE_SKILL_DIR}/scripts/catalog.py search --need "<Need>=<q1>|<q2>|<q3>"
+3. JUDGE — rubric on the shortlist. Compare the top 2–3 on the constraints from step 1,
+   using only fetched facts (their descriptions, numbers, a WebFetch of a pricing or docs
+   page if the decision hinges on it — at most 2).
+4. ANSWER — DECIDE shape below: one pick, the runner-up and when it would win, and how to
+   plug the pick into Claude (its official MCP / skill / plugin from `official_addons`).
+   Safety (spine #6) for anything installable.
+5. If a profile exists, update that need in $GD/portfolio.json.
+```
 
 ---
 
@@ -355,6 +404,15 @@ Your <product> portfolio, checked live today.
 - **<thing>:** <0 calls in 60 days / duplicates X>.
 
 The rest is well covered.
+
+<one next step or question>
+```
+
+### DECIDE — shape
+```
+**Use <pick>:** <why, against their constraints>. <one key fact, verbatim>.
+**Runner-up — <name>:** better if <the condition that flips it>.
+**Plug it into Claude:** `<official MCP / skill / plugin install>` (omit if none exists).
 
 <one next step or question>
 ```

@@ -4,23 +4,24 @@
 Every candidate Gold Digger recommends must come from a LIVE source queried in
 the current session — never from the model's memory. This script is how.
 
-  catalog.py search -q "video rendering" -q "text to speech" [--kinds skills,mcp,repos,npm,hn]
+  catalog.py search --need "Payments=payments api|subscription billing" [--need ...]
+  catalog.py search -q "payments api" -q "subscription billing"     # one unnamed need
   catalog.py check --url <url> [--url <url> ...]   # verify a link found elsewhere (WebSearch, queue)
 
-Sources (keyword search, NO date filter — established and brand-new alike):
-  skills  skills.sh/api/search (the API behind Vercel's `npx skills find`)
-          + add-skill.vercel.sh/audit (ath / socket / snyk / zeroleaks risk)
-  mcp     Official MCP Registry search (namespace tells you who published it)
-  repos   GitHub repo search, non-archived, pushed in the last year, by stars
-  npm     npm registry search, with weekly downloads
-  hn      Hacker News (Algolia) — surfaces products, services and AI models that
-          live in no package registry, including ones the model has never heard of
+One ranked shortlist per need, mixing every kind of thing that could serve it:
+  product  SaaS, services, software and repositories, from live expert lists and GitHub
+           (products.py), each with the official skill, MCP server and Claude plugin it ships
+  skill    skills.sh (the API behind Vercel's `npx skills find`) + its security audits
+  mcp      Official MCP Registry, from a local mirror
+  plugin   Anthropic's official Claude plugin marketplace
+  model    OpenRouter's model catalogue with prices, when the need is an AI model
+  new      Hacker News launches of the last year — things no list knows yet
 
 Noise handling done here (mechanical; Claude does the judging):
-  - skills: clones of the same skill are grouped; the canonical one is the oldest
-    non-fork repo. A younger copy out-installing the original is flagged.
-  - mcp: entries are tagged domain-verified / github-user / re-publisher.
-  - every result carries liveness (pushed_at, archived) and adoption numbers verbatim.
+  - an item must match what the need means, not share one generic word with it
+  - skills: copies of the same skill are grouped and inflated install counts flagged
+  - mcp: a server is official when its verified domain is the product's own domain
+  - every result carries liveness and adoption numbers verbatim
 Fail loud: a source that errors is reported in "errors", never as "no results".
 """
 
@@ -30,20 +31,23 @@ import argparse
 import json
 import re
 import sys
+import time
 import urllib.parse
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
+from products import brand, host, relevance, repo_stats, search_products, site_ranks, standing, tokens
 from net import (CACHE_DIR, cache_get, cache_put, fetch_bytes, fetch_json, github_headers, github_repo, qs, warn)
 
 SKILLS_API = "https://skills.sh/api/search"
 AUDIT_API = "https://add-skill.vercel.sh/audit"
 MCP_REGISTRY = "https://registry.modelcontextprotocol.io/v0.1/servers"
 CACHE_TTL = 6 * 3600
-ALL_KINDS = ("skills", "mcp", "repos", "npm", "hn")
+ALL_KINDS = ("products", "skills", "mcp", "plugins", "models", "hn")
+PLUGIN_MARKETPLACE = "https://raw.githubusercontent.com/anthropics/claude-plugins-official/main/.claude-plugin/marketplace.json"
+MODELS_API = "https://openrouter.ai/api/v1/models"
 RISK_ORDER = ["safe", "low", "unknown", "medium", "high", "critical"]
-REPUBLISHER_NAMESPACES = ("ai.smithery", "ai.waystation", "io.github.mcp-dir", "com.pulsemcp", "ai.glama")
 _MCP_LOCK = threading.Lock()  # the registry times out under parallel searches — one at a time
 _GH_REPO = re.compile(r"^[\w.-]+/[\w.-]+$")
 
@@ -55,15 +59,6 @@ def _cached(key: str, fn):
     data = fn()
     cache_put(key, data)
     return data
-
-
-def _days_ago(iso: str | None) -> int | None:
-    if not iso:
-        return None
-    try:
-        return (datetime.now(timezone.utc) - datetime.fromisoformat(iso.replace("Z", "+00:00"))).days
-    except ValueError:
-        return None
 
 
 # ---------------------------------------------------------------------------
@@ -86,103 +81,101 @@ def _summarize_audit(per_auditor: dict | None) -> dict | None:
     return {"worst": worst, "by_auditor": risks}
 
 
-def search_skills(query: str, limit: int, audit: bool) -> list[dict]:
-    data = _cached(f"skills:{query}", lambda: fetch_json(f"{SKILLS_API}?{qs({'q': query, 'limit': 30})}"))
-    rows = data.get("skills", [])
+def skills_lookup(query: str) -> list[dict]:
+    return _cached(f"skills:{query}", lambda: fetch_json(f"{SKILLS_API}?{qs({'q': query, 'limit': 30})}")).get("skills", [])
 
+
+def skill_description(row: dict) -> str:
+    """The skill's own words (SKILL.md frontmatter). The search API returns only a name."""
+    def load() -> str:
+        files = fetch_json(f"https://skills.sh/api/download/{row['id']}", timeout=8).get("files", [])
+        text = next((f["contents"] for f in files if f["path"].lower() == "skill.md"), "")
+        m = re.search(r"^description:\s*(?:[>|]-?\s*\n)?(.*?)(?=^[\w-]+:|^---)", text, re.S | re.M)
+        return " ".join(m.group(1).split()).strip("\"'")[:400] if m else ""
+    try:
+        return _cached(f"skilldesc:{row['id']}", load)
+    except Exception:
+        return ""
+
+
+def search_skills(queries: list[str], limit: int, audit: bool = True) -> list[dict]:
     # Same skill name from several publishers: usually copies of one original, sometimes
     # unrelated skills with a generic name. Group them; pick the canonical below.
-    # Keep the API's relevance order — ranking by installs lets popular-but-irrelevant win.
     groups: dict[str, list[dict]] = {}
-    for r in rows:
-        groups.setdefault((r.get("skillId") or r.get("name", "")).lower(), []).append(r)
-    ranked = list(groups.values())[:limit]
-    query_tokens = {t for t in re.split(r"[^a-z0-9]+", query.lower()) if len(t) > 3}
+    unverifiable = 0
+    for q in queries:
+        for r in skills_lookup(q):
+            # A skill hosted on a throwaway domain has no history, owner or stars to check,
+            # and several impersonate real vendors with ~90K "installs". Never recommendable.
+            if not _GH_REPO.match(r.get("source", "")):
+                unverifiable += 1
+                continue
+            g = groups.setdefault((r.get("skillId") or r.get("name", "")).lower(), [])
+            if all(x["id"] != r["id"] for x in g):
+                g.append(r)
+    if unverifiable:
+        warn(f"skills: ignored {unverifiable} results not hosted on GitHub (publisher can't be checked)", "catalog")
 
-    # Repo facts for every distinct GitHub source in the shortlisted groups (parallel).
-    sources = {r["source"] for g in ranked for r in g if _GH_REPO.match(r.get("source", ""))}
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        repo_facts = dict(zip(sources, pool.map(github_repo, sources)))
-
+    facts = repo_stats([r["source"] for g in groups.values() for r in g])
+    query_tokens = set().union(*(tokens(q) for q in queries))
     results = []
-    for g in ranked:
+    for g in groups.values():
         def canon_key(r: dict) -> tuple:
-            facts = repo_facts.get(r["source"]) or {}
-            owner = r["source"].split("/")[0].lower()
-            name_tokens = query_tokens | {t for t in re.split(r"[^a-z0-9]+", (r.get("name") or "").lower()) if len(t) > 3}
-            return (
-                not any(t in owner for t in name_tokens),  # publisher IS the product (remotion-dev ↔ remotion)
-                bool(facts.get("is_fork")),
-                -(facts.get("stars") or 0),                # stars are harder to fake than installs
-                facts.get("created_at") or "9999",
-            )
-        g_sorted = sorted(g, key=canon_key)
-        canon = g_sorted[0]
-        facts = repo_facts.get(canon["source"]) or {}
+            f = facts.get(r["source"]) or {}
+            return (not (tokens(r.get("name", "")) | query_tokens) & tokens(r["source"].split("/")[0]),  # publisher IS the product
+                    -(f.get("stars") or 0),                                                              # harder to fake than installs
+                    f.get("created_at") or "9999")
+        canon, *others = sorted(g, key=canon_key)
+        f = facts.get(canon["source"]) or {}
+        if f.get("archived"):
+            continue
         flags = []
-        others = []
-        for c in g_sorted[1:]:
-            cf = repo_facts.get(c["source"]) or {}
-            others.append({"source": c["source"], "installs": c.get("installs"), "stars": cf.get("stars"),
-                           "is_fork": cf.get("is_fork"), "repo_created_at": cf.get("created_at")})
-            younger = (cf.get("created_at") or "9999") > (facts.get("created_at") or "")
-            if ((c.get("installs") or 0) > (canon.get("installs") or 0) and younger
-                    and (cf.get("stars") or 0) < (facts.get("stars") or 0)):
-                flags.append(f"{c['source']} (younger repo, fewer stars) has more installs than this one "
-                             "— install counts for this skill name look inflated")
-        if facts.get("archived"):
-            flags.append("source repo archived")
-        age = _days_ago(facts.get("created_at"))
-        if age is not None and age < 60 and (canon.get("installs") or 0) > 100_000:
-            flags.append(f"repo is {age} days old with {canon.get('installs')} installs — unusual")
-        results.append({
-            "kind": "skill",
-            "name": canon.get("name"),
-            "source": canon.get("source"),
-            "install": f"npx skills add {canon.get('source')}@{canon.get('skillId') or canon.get('name')}",
-            "url": f"https://skills.sh/{canon.get('id')}",
-            "installs": canon.get("installs"),
-            "repo": {k: facts.get(k) for k in ("url", "stars", "pushed_at", "created_at", "archived", "is_fork", "description")} if facts else None,
-            "same_name_elsewhere": others,
-            "flags": flags,
-            "_skill_id": canon.get("skillId") or canon.get("name"),
-        })
+        for c in others:
+            cf = facts.get(c["source"]) or {}
+            if ((c.get("installs") or 0) > (canon.get("installs") or 0) and (cf.get("stars") or 0) < (f.get("stars") or 0)
+                    and (cf.get("created_at") or "9999") > (f.get("created_at") or "")):
+                flags.append(f"copy {c['source']} shows {c['installs']} installs, more than this original: counts look inflated")
+        results.append({"kind": "skill", "name": canon.get("name"), "source": canon["source"], "url": f"https://skills.sh/{canon['id']}",
+                        "installs": canon.get("installs"), "stars": f.get("stars"), "pushed_at": f.get("pushed_at"),
+                        "install": f"npx skills add {canon['source']}@{canon.get('skillId') or canon.get('name')}",
+                        "flags": flags[:2], "_row": canon})
 
-    if audit and results:
-        by_source: dict[str, list[dict]] = {}
-        for r in results:
-            by_source.setdefault(r["source"], []).append(r)
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            audits = dict(zip(by_source, pool.map(
-                lambda s: _audit(s, [r["_skill_id"] for r in by_source[s]]), by_source)))
-        for r in results:
-            r["audit"] = _summarize_audit(audits.get(r["source"], {}).get(r["_skill_id"]))
-            if r["audit"] and r["audit"]["worst"] in ("high", "critical"):
-                r["flags"].append(f"security audit: {r['audit']['worst']} ({r['audit']['by_auditor']})")
+    # Read the skill's own description for the plausible ones, then match on meaning.
+    results.sort(key=lambda r: -max(relevance(q, r["name"], r["source"]) for q in queries) - standing(None, r["stars"], 1, 0))
+    results = results[:max(16, limit * 4)]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for r, desc in zip(results, pool.map(lambda r: skill_description(r["_row"]), results)):
+            r["description"] = desc
+            rel = max(relevance(q, r["name"], desc) for q in queries)
+            r["score"] = round(rel * (0.25 + 0.75 * standing(None, r["stars"], 1, 0)), 3) if rel >= 0.6 else 0
+    results = sorted((r for r in results if r["score"]), key=lambda r: -r["score"])[:limit]
+    return _attach_audits(results) if audit else [{k: v for k, v in r.items() if k != "_row"} for r in results]
+
+
+def _attach_audits(results: list[dict]) -> list[dict]:
+    by_source: dict[str, list[dict]] = {}
     for r in results:
-        r.pop("_skill_id", None)
-    return results
+        by_source.setdefault(r["source"], []).append(r)
+    skill_id = lambda r: r["_row"].get("skillId") or r["name"]
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        audits = dict(zip(by_source, pool.map(lambda s: _audit(s, [skill_id(r) for r in by_source[s]]), by_source)))
+    for r in results:
+        r["audit"] = _summarize_audit(audits.get(r["source"], {}).get(skill_id(r)))
+        if r["audit"] and r["audit"]["worst"] in ("high", "critical"):
+            r["flags"].append(f"security audit: {r['audit']['worst']} ({r['audit']['by_auditor']})")
+            r["score"] = round(r["score"] * 0.6, 3)
+        r.pop("_row")
+    return sorted(results, key=lambda r: -r["score"])
 
 
 # ---------------------------------------------------------------------------
-# MCP servers (official registry)
+# MCP servers (official registry, mirrored locally)
 # ---------------------------------------------------------------------------
-
-def _publisher_kind(name: str, query: str) -> str:
-    ns = name.split("/")[0]
-    if ns.startswith(REPUBLISHER_NAMESPACES):
-        return "re-publisher (third party listing someone else's server)"
-    if ns.startswith("io.github."):
-        return "github-user-verified"
-    tokens = {t for t in re.split(r"\W+", query.lower()) if len(t) > 2}
-    ns_tokens = set(re.split(r"[^a-z0-9]+", ns.lower()))
-    if tokens & ns_tokens:
-        return "domain-verified, namespace matches the product (likely official)"
-    return "domain-verified"
-
 
 MCP_INDEX = CACHE_DIR / "mcp_index.json"
 MCP_INDEX_TTL = 24 * 3600
+_MCP_SERVERS: dict[str, dict] = {}  # this process's copy
+MCP_REFRESH_BUDGET = 15  # seconds a search may spend catching up; the next one continues
 
 
 def _compact_server(entry: dict) -> dict:
@@ -195,206 +188,271 @@ def _compact_server(entry: dict) -> dict:
         "version": srv.get("version"),
         "updated_at": meta.get("updatedAt") or meta.get("publishedAt"),
         "hosted_remote": bool(srv.get("remotes")),
+        "remote_url": next((r.get("url") for r in srv.get("remotes") or [] if r.get("url")), None),
         "packages": sorted({p.get("registryType", "") for p in srv.get("packages", []) or []} - {""}),
         "repository": (srv.get("repository") or {}).get("url", ""),
     }
 
 
-def _paginate_registry(extra: dict) -> list[dict]:
-    out, cursor = [], None
-    while True:
-        params = {"version": "latest", "limit": 100, **extra, **({"cursor": cursor} if cursor else {})}
-        data = fetch_json(f"{MCP_REGISTRY}?{qs(params)}", timeout=30)
-        out += [_compact_server(e) for e in data.get("servers", [])]
-        cursor = (data.get("metadata") or {}).get("nextCursor")
-        if not cursor:
-            return out
-
-
-def mcp_index(force_full: bool = False) -> dict[str, dict]:
+def mcp_index(budget: float | None = MCP_REFRESH_BUDGET) -> dict[str, dict]:
     """Local mirror of the official MCP registry.
 
-    The registry's own `search` times out under any load and only matches names, so we
-    mirror it: one full sync (~20k servers, a couple of minutes, once), then cheap
-    incremental syncs via `updated_since`. Search runs locally over name + title + description.
+    The registry's own `search` times out under load and only matches names, so we mirror
+    it. Pages are checkpointed: a search spends at most `budget` seconds catching up and
+    uses what it has, and the next call resumes where this one stopped.
     """
+    global _MCP_SERVERS
     with _MCP_LOCK:
-        index: dict = {}
+        if _MCP_SERVERS and budget is not None:
+            return _MCP_SERVERS
         try:
             index = json.loads(MCP_INDEX.read_text())
         except (OSError, json.JSONDecodeError):
-            pass
-        servers = index.get("servers", {})
-        synced_at = index.get("synced_at")
-        fresh = synced_at and _days_ago(synced_at) is not None and \
-            (datetime.now(timezone.utc) - datetime.fromisoformat(synced_at)).total_seconds() < MCP_INDEX_TTL
-        if servers and fresh and not force_full:
-            return servers
-        started = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        if servers and synced_at and not force_full:
-            updates = _paginate_registry({"updated_since": synced_at})
-        else:
-            warn("building the local MCP registry index (first run only, ~2-3 min)…", "catalog")
-            servers, updates = {}, _paginate_registry({})
-        for s in updates:
-            servers[s["name"]] = s
+            index = {"servers": {}}
+        synced = index.get("synced_at")
+        if synced and not index.get("cursor") and time.time() - datetime.fromisoformat(synced).timestamp() < MCP_INDEX_TTL:
+            _MCP_SERVERS = index["servers"]
+            return _MCP_SERVERS
+        if not index.get("cursor"):
+            index["target"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        started = time.time()
+        try:
+            while budget is None or time.time() - started < budget:
+                params = {"version": "latest", "limit": 100, "updated_since": synced, "cursor": index.get("cursor")}
+                data = fetch_json(f"{MCP_REGISTRY}?{qs(params)}", timeout=30)
+                for e in data.get("servers", []):
+                    s = _compact_server(e)
+                    index["servers"][s["name"]] = s
+                index["cursor"] = (data.get("metadata") or {}).get("nextCursor")
+                if not index["cursor"]:
+                    index["synced_at"] = index.pop("target")
+                    break
+        except Exception as e:
+            if not index["servers"]:
+                raise
+            warn(f"MCP registry refresh stopped early, using the local copy: {e}", "catalog")
+        if index.get("cursor"):
+            warn(f"MCP index still catching up ({len(index['servers'])} servers so far); run `catalog.py sync-mcp` to finish", "catalog")
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        MCP_INDEX.write_text(json.dumps({"synced_at": started, "servers": servers}))
-        return servers
+        MCP_INDEX.write_text(json.dumps(index))
+        _MCP_SERVERS = index["servers"]
+        return _MCP_SERVERS
 
 
-def search_mcp(query: str, limit: int) -> list[dict]:
-    servers = mcp_index()
-    words = [w for w in re.split(r"[^a-z0-9]+", query.lower()) if len(w) > 2]
-    # Whole words only: "voice" must not match "invoice", "ocr" not "seocrawl".
-    def toks(text: str) -> set[str]:
-        return set(re.split(r"[^a-z0-9]+", text.lower()))
-    scored = []
-    for s in servers.values():
-        name, title, desc = toks(s["name"]), toks(s["title"]), toks(s["description"])
-        if not all(w in name or w in title or w in desc for w in words):
+def _publisher_domain(server_name: str) -> str | None:
+    """com.supabase/mcp -> supabase.com. The registry verified the publisher controls it."""
+    ns = server_name.split("/")[0]
+    return None if ns.startswith("io.github.") else ".".join(reversed(ns.split(".")))
+
+
+def _mcp_entry(s: dict, official_for: str | None = None) -> dict:
+    return {"kind": "mcp", "name": s["name"], "title": s["title"] or s["name"], "description": s["description"],
+            "publisher": f"official: verified domain {official_for}" if official_for
+            else "verified domain" if _publisher_domain(s["name"]) else "individual GitHub user",
+            "url": s["repository"] or s.get("remote_url") or f"https://registry.modelcontextprotocol.io/?q={s['name']}",
+            "repository": s["repository"], "remote_url": s.get("remote_url"), "updated_at": (s["updated_at"] or "")[:10]}
+
+
+def search_mcp(queries: list[str], limit: int) -> list[dict]:
+    ranks = site_ranks()
+    stems = [tokens(q) for q in queries]
+    hits = []
+    for s in mcp_index().values():
+        blob = f"{s['name']} {s['title']} {s['description']}".lower()
+        if not any(any(t in blob for t in st) for st in stems):
             continue
-        score = sum(3 * (w in name) + 2 * (w in title) + (w in desc) for w in words)
-        scored.append((score, s))
-    scored.sort(key=lambda x: -x[0])
-    results = [{
-        "kind": "mcp",
-        "name": s["name"],
-        "title": s["title"] or s["name"],
-        "description": s["description"],
-        "publisher": _publisher_kind(s["name"], query),
-        "version": s["version"],
-        "registry_updated_at": s["updated_at"],
-        "hosted_remote": s["hosted_remote"],
-        "packages": s["packages"],
-        "repository": s["repository"],
-        "_score": score,
-    } for score, s in scored[:limit * 5]]
-    # Likely-official first, re-publishers last.
-    order = lambda r: (0 if "likely official" in r["publisher"] else 2 if r["publisher"].startswith("re-publisher") else 1,
-                       -r.pop("_score"))
-    results.sort(key=order)
-    results = results[:limit]
-    gh = [r for r in results if "github.com/" in r["repository"]]
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        facts = list(pool.map(lambda r: github_repo(r["repository"].split("github.com/")[1].removesuffix(".git").strip("/")), gh))
-    for r, f in zip(gh, facts):
-        if f:
-            r["repo"] = {k: f.get(k) for k in ("stars", "pushed_at", "archived")}
-    return results
+        rel = max(relevance(q, f"{s['name'].split('/')[-1]} {s['title']}", s["description"]) for q in queries)
+        if rel >= 0.6:
+            hits.append((rel, s))
+    gh = {s["name"]: m.group(1).removesuffix(".git") for _, s in hits
+          if (m := re.match(r"https?://github\.com/([\w.-]+/[\w.-]+)", s["repository"]))}
+    # Stars of a vendor's monorepo describe the vendor, which is what we want to know.
+    facts = repo_stats(list(gh.values())[:400])
+    results = []
+    for rel, s in hits:
+        f = facts.get(gh.get(s["name"], ""), {})
+        domain = _publisher_domain(s["name"])
+        level = standing(ranks.get(domain or ""), f.get("stars"), 1, 0)
+        if f.get("archived") or level < 0.25:  # the registry is open to anyone: most entries have no users
+            continue
+        results.append({**_mcp_entry(s), "stars": f.get("stars"), "pushed_at": f.get("pushed_at"), "score": round(rel * (0.25 + 0.75 * level), 3)})
+    # One repository often registers several servers; show it once.
+    unique = {r["repository"] or r["name"]: r for r in sorted(results, key=lambda r: r["score"])}
+    return sorted(unique.values(), key=lambda r: -r["score"])[:limit]
 
 
 # ---------------------------------------------------------------------------
-# GitHub repos, npm, Hacker News
+# Claude plugins, AI models, GitHub repositories, Hacker News
 # ---------------------------------------------------------------------------
 
-def search_repos(query: str, limit: int) -> list[dict]:
-    year_ago = (datetime.now(timezone.utc) - timedelta(days=365)).strftime("%Y-%m-%d")
-    q = f'"{query}" in:name,description,topics archived:false pushed:>{year_ago}'
-    url = f"https://api.github.com/search/repositories?{qs({'q': q, 'sort': 'stars', 'order': 'desc', 'per_page': 30})}"
-    data = _cached(f"repos:{query}", lambda: fetch_json(url, github_headers()))
-    # GitHub stems even quoted terms ("remotion" matches "remote"); keep repos that
-    # literally mention every significant word of the query.
-    words = [w for w in re.split(r"[^a-z0-9]+", query.lower()) if len(w) > 2]
-    def mentions(r: dict) -> bool:
-        text = re.sub(r"[^a-z0-9]+", " ", " ".join(
-            [r.get("full_name") or "", r.get("description") or "", " ".join(r.get("topics", []))]).lower())
-        return all(w in text for w in words)
-    items = [r for r in data.get("items", []) if mentions(r)][:limit]
-    return [{
-        "kind": "repo",
-        "name": r.get("full_name"),
-        "url": r.get("html_url"),
-        "description": r.get("description") or "",
-        "stars": r.get("stargazers_count"),
-        "forks_count": r.get("forks_count"),
-        "pushed_at": r.get("pushed_at"),
-        "created_at": r.get("created_at"),
-        "topics": r.get("topics", [])[:8],
-        "homepage": r.get("homepage") or None,
-    } for r in items]
-
-
-def search_npm(query: str, limit: int) -> list[dict]:
-    url = f"https://registry.npmjs.org/-/v1/search?{qs({'text': query, 'size': limit})}"
-    data = _cached(f"npm:{query}", lambda: fetch_json(url))
+def plugins() -> list[dict]:
+    data = _cached("plugins", lambda: fetch_json(PLUGIN_MARKETPLACE))
     out = []
-    for o in data.get("objects", []):
-        p = o.get("package", {})
-        out.append({
-            "kind": "npm",
-            "name": p.get("name"),
-            "description": p.get("description") or "",
-            "version": p.get("version"),
-            "published_at": p.get("date"),
-            "weekly_downloads": (o.get("downloads") or {}).get("weekly"),
-            "dependents": o.get("dependents"),
-            "url": (p.get("links") or {}).get("npm"),
-            "repository": (p.get("links") or {}).get("repository"),
-            "homepage": (p.get("links") or {}).get("homepage"),
-        })
+    for p in data.get("plugins", []):
+        src = p.get("source")
+        url = p.get("homepage") or (src.get("url") if isinstance(src, dict) else None) or "https://github.com/anthropics/claude-plugins-official"
+        out.append({"kind": "plugin", "name": p["name"], "description": (p.get("description") or "")[:300], "url": url,
+                    "category": p.get("category"), "publisher": (p.get("author") or {}).get("name"),
+                    "install": f"/plugin install {p['name']}@claude-plugins-official"})
     return out
 
 
-def search_hn(query: str, limit: int) -> list[dict]:
-    base = "https://hn.algolia.com/api/v1/search"
-    def run() -> list[dict]:
-        hits = []
-        since = int((datetime.now(timezone.utc) - timedelta(days=730)).timestamp())
-        for params in ({"query": query, "tags": "story", "numericFilters": f"points>=15,created_at_i>{since}", "hitsPerPage": limit},
-                       {"query": query, "tags": "show_hn", "numericFilters": f"points>=5,created_at_i>{since}", "hitsPerPage": limit}):
-            hits += fetch_json(f"{base}?{qs(params)}").get("hits", [])
-        return hits
+def search_plugins(queries: list[str], limit: int) -> list[dict]:
+    hits = []
+    for p in plugins():
+        rel = max(relevance(q, p["name"], p["description"]) for q in queries)
+        if rel >= 0.75:
+            hits.append({**p, "score": round(rel * 0.7, 3)})  # reviewed by Anthropic: a solid, fixed standing
+    return sorted(hits, key=lambda r: -r["score"])[:limit]
+
+
+MODEL_NEEDS = (("image", re.compile(r"image|illustration|photo|text.to.image|logo", re.I)),
+               ("video", re.compile(r"(generat|ai|text.to).{0,12}video|video (generat|model)", re.I)),
+               ("text", re.compile(r"\bllms?\b|language model|ai model|reasoning model|chat model|inference", re.I)))
+
+
+def search_models(queries: list[str], limit: int) -> list[dict]:
+    """Current AI models with live prices — the fastest-moving category, and the one where
+    a model's own memory is most out of date. Newest release of each vendor first."""
+    modality = next((m for m, rx in MODEL_NEEDS if any(rx.search(q) for q in queries)), None)
+    if not modality:
+        return []
+    data = _cached(f"models:{modality}", lambda: fetch_json(f"{MODELS_API}?{qs({'output_modalities': modality})}"))["data"]
     seen, out = set(), []
-    for h in _cached(f"hn:{query}", run):
-        url = h.get("url") or f"https://news.ycombinator.com/item?id={h.get('objectID')}"
-        if url in seen:
+    for m in sorted(data, key=lambda m: -m.get("created", 0)):
+        vendor = m["id"].split("/")[0].lstrip("~")
+        if ":" in m["id"] or m["id"].startswith("~") or vendor in seen:
             continue
-        seen.add(url)
-        out.append({
-            "kind": "hn",
-            "title": h.get("title"),
-            "url": url,
-            "points": h.get("points"),
-            "comments": h.get("num_comments"),
-            "created_at": h.get("created_at"),
-            "discussion": f"https://news.ycombinator.com/item?id={h.get('objectID')}",
-        })
-    return out[: limit * 2]
+        seen.add(vendor)
+        price = {k: f"${float(v) * 1e6:.4g}/M tokens" for k, v in m.get("pricing", {}).items()
+                 if k in ("prompt", "completion") and float(v or 0) > 0}
+        out.append({"kind": "model", "name": m["name"], "url": f"https://openrouter.ai/{m['id']}", "price": price,
+                    "description": " ".join((m.get("description") or "").split())[:200], "context": m.get("context_length"),
+                    "released": datetime.fromtimestamp(m["created"], timezone.utc).strftime("%Y-%m-%d"), "_vendor": vendor})
+    ranks = site_ranks()
+    known = lambda m: min((ranks[d] for d in (f"{m['_vendor']}.com", f"{m['_vendor']}.ai", f"{m['_vendor'].rstrip('i')}.ai") if d in ranks), default=10**7)
+    out.sort(key=known)
+    return [{k: v for k, v in m.items() if k != "_vendor"} for m in out[:limit]]
 
 
-SEARCHERS = {
-    "skills": lambda q, n, a: search_skills(q, n, a),
-    "mcp": lambda q, n, a: search_mcp(q, n),
-    "repos": lambda q, n, a: search_repos(q, n),
-    "npm": lambda q, n, a: search_npm(q, n),
-    "hn": lambda q, n, a: search_hn(q, n),
-}
+def search_repos(query: str, limit: int = 30) -> list[dict]:
+    """GitHub repositories in the shape of list entries, so they compete with listed products."""
+    year_ago = (datetime.now(timezone.utc) - timedelta(days=365)).strftime("%Y-%m-%d")
+    q = f'"{query}" in:name,description,topics archived:false pushed:>{year_ago}'
+    data = _cached(f"repos:{query}:{year_ago[:7]}", lambda: fetch_json(
+        f"https://api.github.com/search/repositories?{qs({'q': q, 'sort': 'stars', 'order': 'desc', 'per_page': limit})}", github_headers()))
+    return [{"name": r["name"], "url": r.get("homepage") or r["html_url"], "repo": r["full_name"], "list": "github search",
+             "category": " ".join(r.get("topics", [])), "description": (r.get("description") or "")[:240]}
+            for r in data.get("items", [])]
 
 
-def run_search(queries: list[str], kinds: list[str], limit: int, audit: bool) -> dict:
-    jobs = [(q, k) for q in queries for k in kinds]
-    out: dict[str, dict] = {q: {"query": q, "results": {}, "errors": {}} for q in queries}
+def search_hn(queries: list[str], limit: int) -> list[dict]:
+    """Launches of the last year people actually discussed."""
+    since = int((datetime.now(timezone.utc) - timedelta(days=365)).timestamp())
+    seen, out = set(), []
+    for query in queries:
+        hits = _cached(f"hn2:{query}", lambda: fetch_json("https://hn.algolia.com/api/v1/search?" + qs(
+            {"query": query, "tags": "(show_hn,launch_hn)", "hitsPerPage": 20,
+             "numericFilters": f"points>=40,created_at_i>{since}"})).get("hits", []))
+        for h in hits:
+            url = h.get("url") or f"https://news.ycombinator.com/item?id={h['objectID']}"
+            if url not in seen and max(relevance(q, h["title"]) for q in queries) >= 0.6:
+                seen.add(url)
+                out.append({"kind": "new", "title": h["title"], "url": url, "points": h["points"], "comments": h["num_comments"],
+                            "created_at": h["created_at"][:10], "discussion": f"https://news.ycombinator.com/item?id={h['objectID']}"})
+    return sorted(out, key=lambda h: -h["points"])[:limit]
 
-    def job(qk):
-        q, k = qk
+
+# ---------------------------------------------------------------------------
+# One need in, one ranked shortlist out
+# ---------------------------------------------------------------------------
+
+def official_addons(products: list[dict]) -> None:
+    """Attach what each product's own maker ships for agents: MCP server, skill, plugin.
+    Ownership is checked by domain (MCP) or by publisher name (skill, plugin)."""
+    by_domain: dict[str, list[dict]] = {}
+    for s in mcp_index().values():
+        d = _publisher_domain(s["name"])
+        if d:
+            by_domain.setdefault(d, []).append(s)
+    by_plugin = {brand(p["name"]): p for p in plugins()}
+
+    def owner_skill(p: dict) -> dict | None:
+        b = brand(p["name"])
+        owners = {b, f"{b}dev", f"{b}ai", f"{b}hq", f"{b}labs", f"{b}inc", f"{b}io", (p.get("repo") or "/").split("/")[0].lower().replace("-", "")}
+        mine = [r for r in skills_lookup(p["name"]) if _GH_REPO.match(r["source"]) and r["source"].split("/")[0].lower().replace("-", "") in owners]
+        best = max(mine, key=lambda r: r.get("installs") or 0, default=None)
+        return best and {"install": f"npx skills add {best['source']}@{best['skillId']}", "installs": best["installs"], "url": f"https://skills.sh/{best['id']}"}
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        def safe(p: dict) -> dict | None:
+            try:
+                return owner_skill(p)
+            except Exception as e:
+                warn(f"official skill of {p['name']}: {e}", "catalog")
+                return None
+        skills = list(pool.map(safe, products))
+    for p, skill in zip(products, skills):
+        domain = ".".join(host(p["url"]).split(".")[-2:])
+        addons = {}
+        servers = [] if domain in ("github.com", "github.io") else by_domain.get(domain, [])
+        if servers:
+            best = min(servers, key=lambda s: len(s["name"]))
+            addons["mcp"] = {"name": best["name"], "url": best.get("remote_url") or best["repository"], "verified_domain": domain}
+        if skill:
+            addons["skill"] = skill
+        plugin = by_plugin.get(brand(p["name"]))
+        if plugin:
+            addons["plugin"] = plugin["install"]
+        if addons:
+            p["official_addons"] = addons
+
+
+def search_need(name: str, queries: list[str], kinds: list[str], limit: int, audit: bool) -> dict:
+    errors: dict[str, str] = {}
+    def guard(kind: str, fn, *args) -> list[dict]:
+        if kind not in kinds:
+            return []
         try:
-            return q, k, SEARCHERS[k](q, limit, audit), None
+            return fn(*args)
         except Exception as e:
-            return q, k, None, f"{type(e).__name__}: {e}"
+            errors[kind] = f"{type(e).__name__}: {e}"
+            warn(f"{kind} '{name}': {errors[kind]}", "catalog")
+            return []
 
-    with ThreadPoolExecutor(max_workers=10) as pool:
-        for q, k, res, err in pool.map(job, jobs):
-            if err:
-                out[q]["errors"][k] = err
-                warn(f"{k} '{q}': {err}", "catalog")
-            else:
-                out[q]["results"][k] = res
-    return {
-        "searched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "kinds": kinds,
-        "queries": list(out.values()),
-    }
+    def products() -> list[dict]:
+        repos = [e for q in queries[:2] for e in guard("products", search_repos, q)]  # 30 GitHub searches/minute
+        found = search_products(queries, limit, repos)
+        official_addons(found[:8])
+        return found
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        jobs = {"products": pool.submit(guard, "products", products),
+                "skills": pool.submit(guard, "skills", search_skills, queries, 3, audit),
+                "mcp": pool.submit(guard, "mcp", search_mcp, queries, 3),
+                "plugins": pool.submit(guard, "plugins", search_plugins, queries, 2),
+                "models": pool.submit(guard, "models", search_models, queries, 6),
+                "hn": pool.submit(guard, "hn", search_hn, queries, 3)}
+        got = {k: f.result() for k, f in jobs.items()}
+
+    # What a reader needs first: the product decision, then what plugs it into Claude.
+    # A loosely related skill or server is noise next to a product's own official one.
+    addons = sorted((r for r in got["skills"] + got["mcp"] + got["plugins"] if r["score"] >= 0.5), key=lambda r: -r["score"])
+    models, products = got["models"], got["products"]
+    first = 3 if models else 7
+    ranked = models[:4] + products[:first] + addons[:3] + models[4:] + products[first:] + addons[3:] + got["hn"]
+    return {"need": name, "queries": queries, "ranked": [_slim(r) for r in ranked], "errors": errors}
+
+
+def _slim(item: dict) -> dict:
+    """Every token here is read by the user's model: drop empty fields."""
+    return {k: v for k, v in item.items() if v not in (None, "", [], {}) and k not in ("relevance",)}
+
+
+def run_search(needs: dict[str, list[str]], kinds: list[str], limit: int, audit: bool) -> dict:
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda kv: search_need(kv[0], kv[1], kinds, limit, audit), needs.items()))
+    return {"searched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "needs": results}
 
 
 # ---------------------------------------------------------------------------
@@ -415,10 +473,15 @@ def check_url(url: str) -> dict:
             dl = fetch_json(f"https://api.npmjs.org/downloads/point/last-week/{name}")
             return {"url": url, "kind": "npm", "live": True, "name": name, "version": meta.get("version"),
                     "description": meta.get("description"), "weekly_downloads": dl.get("downloads")}
-        if host == "skills.sh" and len(parts) >= 3:
-            res = search_skills(parts[-1], 5, audit=True)
-            match = [r for r in res if r["source"] == f"{parts[0]}/{parts[1]}"] or res[:1]
-            return {"url": url, "kind": "skill", "live": bool(match), **(match[0] if match else {})}
+        if host == "skills.sh" and len(parts) >= 2:
+            row = next((r for r in skills_lookup(parts[-1].replace("-", " ")) if r["id"] == "/".join(parts)), None)
+            if not row:
+                return {"url": url, "kind": "skill", "live": False, "error": "not found on skills.sh"}
+            facts = github_repo(row["source"]) if _GH_REPO.match(row["source"]) else None
+            audit = _summarize_audit(_audit(row["source"], [row["skillId"]]).get(row["skillId"]))
+            return {"url": url, "kind": "skill", "live": True, "name": row["name"], "source": row["source"], "installs": row["installs"],
+                    "description": skill_description(row), "stars": (facts or {}).get("stars"), "audit": audit,
+                    "flags": [] if facts else ["not hosted on GitHub: the publisher cannot be checked"]}
         body = fetch_bytes(url, timeout=10)[:200_000].decode("utf-8", errors="ignore")
         title = re.search(r"<title[^>]*>(.*?)</title>", body, re.S | re.I)
         desc = re.search(r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)', body, re.I)
@@ -433,9 +496,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Gold Digger live catalog search")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("search")
-    s.add_argument("-q", "--query", action="append", required=True, help="Repeatable")
+    s.add_argument("--need", action="append", default=[], help='Repeatable: "Payments=payments api|subscription billing"')
+    s.add_argument("-q", "--query", action="append", default=[], help="Repeatable; all -q together describe ONE need")
     s.add_argument("--kinds", default=",".join(ALL_KINDS))
-    s.add_argument("--limit", type=int, default=6, help="Results per source per query")
+    s.add_argument("--limit", type=int, default=10, help="Products per need")
     s.add_argument("--no-audit", action="store_true")
     sub.add_parser("sync-mcp", help="Build/refresh the local MCP registry index")
     c = sub.add_parser("check")
@@ -443,10 +507,17 @@ def main() -> None:
     args = ap.parse_args()
 
     if args.cmd == "sync-mcp":
-        result = {"servers_indexed": len(mcp_index())}
+        result = {"servers_indexed": len(mcp_index(budget=None))}
     elif args.cmd == "search":
-        kinds = [k.strip() for k in args.kinds.split(",") if k.strip() in SEARCHERS]
-        result = run_search(args.query, kinds, args.limit, not args.no_audit)
+        needs = {}
+        for spec in args.need:
+            name, sep, queries = spec.partition("=")
+            needs[name.strip()] = [q.strip() for q in (queries if sep else name).split("|") if q.strip()]
+        if args.query:
+            needs[args.query[0]] = args.query
+        if not needs:
+            ap.error("give at least one --need or -q")
+        result = run_search(needs, [k.strip() for k in args.kinds.split(",")], args.limit, not args.no_audit)
     else:
         with ThreadPoolExecutor(max_workers=6) as pool:
             result = {"checked": list(pool.map(check_url, args.url))}
