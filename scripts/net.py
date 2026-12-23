@@ -24,6 +24,11 @@ USER_AGENT = "gold-digger/2.0 (https://github.com/jaimeramiro-dev/gold-digger)"
 DEFAULT_TIMEOUT = 8  # seconds
 CACHE_DIR = Path(os.environ.get("GOLD_DIGGER_CACHE") or os.path.expanduser("~/.claude/gold-digger/cache"))
 
+# Seconds one run may spend waiting for rate limits, over all requests. Past it the source is
+# reported as failed: a late search is worse than a partial one that says so.
+MAX_WAIT = 25.0
+_first_wait: float | None = None
+
 _SSL_CTX = ssl.create_default_context()
 
 
@@ -47,7 +52,12 @@ def fetch_bytes(url: str, headers: dict | None = None, timeout: float = DEFAULT_
                                     (e.code == 403 and e.headers.get("retry-after"))):
                 raise
             reset = float(e.headers.get("x-ratelimit-reset") or 0) - time.time()
-            time.sleep(min(65, max(float(e.headers.get("retry-after") or 0), reset, 5 * (attempt + 1))))
+            wait = max(float(e.headers.get("retry-after") or 0), reset, 5 * (attempt + 1))
+            global _first_wait
+            _first_wait = _first_wait or time.time()
+            if time.time() + wait - _first_wait > MAX_WAIT:
+                raise
+            time.sleep(wait)
     raise AssertionError("unreachable")
 
 

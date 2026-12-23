@@ -18,10 +18,14 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
+import warnings
 from pathlib import Path
 from typing import Any
+
+from net import github_token
 
 # ---------------------------------------------------------------------------
 # Pattern definitions
@@ -35,8 +39,8 @@ PATTERNS: list[tuple[str, str, str, str]] = [
     ("remote_exec", "high", r"\beval\s*\(\s*(fetch|require|import|__import__)", "eval of dynamic import"),
     ("remote_exec", "medium", r"\bos\.system\s*\(", "os.system call"),
     ("remote_exec", "medium", r"subprocess\.\w+\(.*shell\s*=\s*True", "subprocess with shell=True"),
-    ("remote_exec", "medium", r"\bexec\s*\(\s*(?!\"\"\")", "exec() call"),
-    ("remote_exec", "medium", r"\bFunction\s*\(", "JavaScript Function constructor"),
+    ("remote_exec", "medium", r"(?<![.\w])exec\s*\(\s*(?!\"\"\")", "exec() call"),
+    ("remote_exec", "medium", r"(?-i:\bnew\s+Function\s*\()", "JavaScript Function constructor"),
 
     # Obfuscation
     ("obfuscation", "high", r"base64\.\s*b64decode.*(?:exec|eval|os\.|subprocess)", "base64 decode + execute"),
@@ -76,6 +80,15 @@ PATTERNS: list[tuple[str, str, str, str]] = [
     ("reverse_shell", "high", r"python.*socket.*connect.*(?:os\.dup2|subprocess)", "Python reverse shell"),
 ]
 
+COMPILED = [(c, s, re.compile(p, re.IGNORECASE), d) for c, s, p, d in PATTERNS]
+WINDOW = 1000  # characters of a line matched at once
+TIME_BUDGET = 40  # seconds; past it the result says how much was read
+DEADLINE = float("inf")
+
+# Code that ships in the repository but does not run for whoever installs it.
+NOT_SHIPPED = re.compile(r"(^|/)(tests?|__tests__|spec|e2e|fixtures?|mocks?|examples?|docs?|\.github|benchmarks?|evals?)(/|$)|"
+                         r"\.(test|spec)\.\w+$|(^|/)(contributing|changelog|security|readme)[\w.-]*\.md$", re.I)
+
 # File extensions to scan
 SCANNABLE_EXTENSIONS = {
     ".py", ".js", ".ts", ".mjs", ".cjs", ".jsx", ".tsx",
@@ -104,16 +117,22 @@ def scan_file(filepath: str) -> list[dict]:
         return []
 
     for line_num, line in enumerate(lines, 1):
-        for category, severity, pattern, description in PATTERNS:
-            if re.search(pattern, line, re.IGNORECASE):
-                flags.append({
-                    "severity": severity,
-                    "category": category,
-                    "file": filepath,
-                    "line": line_num,
-                    "pattern": description,
-                    "context": line.strip()[:200],
-                })
+        # Minified bundles put megabytes on one line and make the patterns run for hours.
+        # Overlapping windows keep every pattern matchable at a linear cost.
+        for start in range(0, max(1, len(line)), WINDOW - 200):
+            chunk = line[start:start + WINDOW]
+            for category, severity, pattern, description in COMPILED:
+                if m := pattern.search(chunk):
+                    flags.append({
+                        "severity": severity,
+                        "category": category,
+                        "file": filepath,
+                        "line": line_num,
+                        "pattern": description,
+                        "context": chunk[max(0, m.start() - 60):m.end() + 100].strip()[:200],
+                    })
+            if time.time() > DEADLINE:
+                return flags
     return flags
 
 
@@ -123,8 +142,10 @@ def scan_python_ast(filepath: str) -> list[dict]:
     try:
         with open(filepath) as f:
             source = f.read()
-        tree = ast.parse(source, filename=filepath)
-    except (IOError, SyntaxError):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # the scanned code's own style warnings
+            tree = ast.parse(source, filename=filepath)
+    except (OSError, SyntaxError, ValueError, RecursionError):
         return []
 
     for node in ast.walk(tree):
@@ -201,12 +222,11 @@ def check_provenance(repo_url: str) -> dict:
     if not match:
         return provenance
 
-    owner, repo = match.group(1), match.group(2).rstrip(".git")
+    owner, repo = match.group(1), match.group(2).removesuffix(".git")
     api_url = f"https://api.github.com/repos/{owner}/{repo}"
 
     headers = {"User-Agent": "gold-digger-safety/1.0", "Accept": "application/vnd.github+json"}
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-    if token:
+    if token := github_token():
         headers["Authorization"] = f"Bearer {token}"
 
     try:
@@ -236,11 +256,13 @@ def check_provenance(repo_url: str) -> dict:
 
 
 SCANNED_FILES = 0  # set by scan_repo — "safe" over zero files is not a verdict
+SKIPPED_FILES = 0
 
 
 def scan_repo(repo_path: str) -> list[dict]:
     """Scan all files in a repo directory."""
-    global SCANNED_FILES
+    global SCANNED_FILES, SKIPPED_FILES, DEADLINE
+    DEADLINE = time.time() + TIME_BUDGET
     all_flags = []
 
     for root, dirs, files in os.walk(repo_path):
@@ -256,6 +278,9 @@ def scan_repo(repo_path: str) -> list[dict]:
                 continue
 
             filepath = os.path.join(root, filename)
+            if time.time() > DEADLINE:
+                SKIPPED_FILES += 1
+                continue
             SCANNED_FILES += 1
             # Make path relative for cleaner output
             rel_path = os.path.relpath(filepath, repo_path)
@@ -272,6 +297,11 @@ def scan_repo(repo_path: str) -> list[dict]:
                 for flag in ast_flags:
                     flag["file"] = rel_path
                 all_flags.extend(ast_flags)
+
+    # A DROP TABLE in a test or a curl|sh in CONTRIBUTING.md never runs for the user.
+    for flag in all_flags:
+        if NOT_SHIPPED.search(flag["file"]):
+            flag["severity"] = "info"
 
     # Permission check
     all_flags.extend(check_skill_permissions(repo_path))
@@ -291,6 +321,18 @@ def clone_repo(repo_url: str) -> str | None:
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError) as e:
         print(f"[safety] Cannot clone {repo_url}: {e}", file=sys.stderr)
         return None
+
+
+def summarize(flags: list[dict]) -> list[dict]:
+    """One row per kind of finding, worst first: the reader needs what and where, not 300 rows."""
+    groups: dict[tuple, dict] = {}
+    for f in flags:
+        g = groups.setdefault((f["severity"], f["pattern"]), {k: f[k] for k in ("severity", "category", "pattern")} | {"count": 0, "where": [], "context": f["context"]})
+        g["count"] += 1
+        if len(g["where"]) < 3:
+            g["where"].append(f"{f['file']}:{f['line']}")
+    order = ["high", "medium", "low", "info"]
+    return sorted(groups.values(), key=lambda g: (order.index(g["severity"]), -g["count"]))[:12]
 
 
 def determine_verdict(flags: list[dict], provenance: dict) -> str:
@@ -379,11 +421,14 @@ def main():
     if SCANNED_FILES == 0:
         # Nothing to read (hosted-only server, docs-only repo): say so instead of "safe".
         verdict = "not_scanned"
+    elif SKIPPED_FILES and verdict == "safe":
+        verdict = "partly_scanned"
 
     result = {
         "verdict": verdict,
         "files_scanned": SCANNED_FILES,
-        "flags": flags,
+        "files_not_reached": SKIPPED_FILES,
+        "flags": summarize(flags),
         "provenance": provenance,
         "disclaimer": "First-pass red-flag detection, not a security guarantee.",
     }

@@ -37,7 +37,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
-from products import brand, host, relevance, repo_stats, search_products, site_ranks, standing, tokens
+from products import brand, category_queries, host, relevance, repo_stats, search_products, site_ranks, standing, tokens
 from net import (CACHE_DIR, cache_get, cache_put, fetch_bytes, fetch_json, github_headers, github_repo, qs, warn)
 
 SKILLS_API = "https://skills.sh/api/search"
@@ -253,6 +253,28 @@ def _mcp_entry(s: dict, official_for: str | None = None) -> dict:
             "repository": s["repository"], "remote_url": s.get("remote_url"), "updated_at": (s["updated_at"] or "")[:10]}
 
 
+def mcp_install(name: str) -> str | None:
+    """The command that adds this server to Claude Code, from its registry record."""
+    try:
+        srv = _cached(f"mcpsrv:{name}", lambda: fetch_json(f"{MCP_REGISTRY}/{urllib.parse.quote(name, safe='')}/versions/latest")).get("server", {})
+    except Exception as e:
+        warn(f"mcp install {name}: {e}", "catalog")
+        return None
+    short = re.sub(r"[^a-z0-9-]+", "-", (name.split("/")[0].split(".")[-1] if name.split("/")[-1].lower() in ("mcp", "server", "mcp-server") else name.split("/")[-1]).lower()).strip("-")
+    for r in srv.get("remotes") or []:
+        if not r.get("url") or "{" in r["url"]:
+            continue
+        transport = "sse" if r.get("type") == "sse" else "http"
+        headers = "".join(f' --header "{h["name"]}: <your value>"' for h in r.get("headers") or [] if h.get("isRequired"))
+        return f"claude mcp add --transport {transport} {short} {r['url']}{headers}"
+    runner = {"npm": "npx -y", "pypi": "uvx"}
+    for p in srv.get("packages") or []:
+        if p.get("registryType") in runner and (p.get("transport") or {}).get("type", "stdio") == "stdio":
+            env = "".join(f" -e {v['name']}=<your value>" for v in p.get("environmentVariables") or [] if v.get("isRequired"))
+            return f"claude mcp add {short}{env} -- {runner[p['registryType']]} {p['identifier']}"
+    return None
+
+
 def search_mcp(queries: list[str], limit: int) -> list[dict]:
     ranks = site_ranks()
     stems = [tokens(q) for q in queries]
@@ -278,7 +300,10 @@ def search_mcp(queries: list[str], limit: int) -> list[dict]:
         results.append({**_mcp_entry(s), "stars": f.get("stars"), "pushed_at": f.get("pushed_at"), "score": round(rel * (0.25 + 0.75 * level), 3)})
     # One repository often registers several servers; show it once.
     unique = {r["repository"] or r["name"]: r for r in sorted(results, key=lambda r: r["score"])}
-    return sorted(unique.values(), key=lambda r: -r["score"])[:limit]
+    top = sorted(unique.values(), key=lambda r: -r["score"])[:limit]
+    for r in top:
+        r["install"] = mcp_install(r["name"])
+    return top
 
 
 # ---------------------------------------------------------------------------
@@ -306,9 +331,11 @@ def search_plugins(queries: list[str], limit: int) -> list[dict]:
     return sorted(hits, key=lambda r: -r["score"])[:limit]
 
 
-MODEL_NEEDS = (("image", re.compile(r"image|illustration|photo|text.to.image|logo", re.I)),
-               ("video", re.compile(r"(generat|ai|text.to).{0,12}video|video (generat|model)", re.I)),
+MODEL_NEEDS = (("video", re.compile(r"(generat|\bai\b|(text|image|photo).to|model).{0,20}video|video.{0,20}(generat|\bai\b|model)", re.I)),
+               ("image", re.compile(r"(generat|\bai\b|text.to|edit|model).{0,30}(image|illustration|photo|logo)|(image|illustration|photo|logo).{0,30}(generat|\bai\b|model|edit)", re.I)),
                ("text", re.compile(r"\bllms?\b|language model|ai model|reasoning model|chat model|inference", re.I)))
+# Starting from a picture needs a model that accepts one.
+FROM_IMAGE = re.compile(r"edit|background|retouch|(image|photo).to|product photo", re.I)
 
 
 def search_models(queries: list[str], limit: int) -> list[dict]:
@@ -318,15 +345,20 @@ def search_models(queries: list[str], limit: int) -> list[dict]:
     if not modality:
         return []
     data = _cached(f"models:{modality}", lambda: fetch_json(f"{MODELS_API}?{qs({'output_modalities': modality})}"))["data"]
+    from_image = modality != "text" and any(FROM_IMAGE.search(q) for q in queries)
     seen, out = set(), []
     for m in sorted(data, key=lambda m: -m.get("created", 0)):
         vendor = m["id"].split("/")[0].lstrip("~")
-        if ":" in m["id"] or m["id"].startswith("~") or vendor in seen:
+        inputs = (m.get("architecture") or {}).get("input_modalities") or []
+        if ":" in m["id"] or m["id"].startswith("~") or vendor in seen or vendor == "openrouter" or (from_image and "image" not in inputs):
             continue
         seen.add(vendor)
         price = {k: f"${float(v) * 1e6:.4g}/M tokens" for k, v in m.get("pricing", {}).items()
-                 if k in ("prompt", "completion") and float(v or 0) > 0}
+                 if k in ("prompt", "completion", "image_output") and float(v or 0) > 0}
+        if modality != "text" and "image_output" not in price:
+            price.pop("completion", None)  # the text rate: not what a picture or a clip costs
         out.append({"kind": "model", "name": m["name"], "url": f"https://openrouter.ai/{m['id']}", "price": price,
+                    "accepts": inputs,
                     "description": " ".join((m.get("description") or "").split())[:200], "context": m.get("context_length"),
                     "released": datetime.fromtimestamp(m["created"], timezone.utc).strftime("%Y-%m-%d"), "_vendor": vendor})
     ranks = site_ranks()
@@ -398,7 +430,7 @@ def official_addons(products: list[dict]) -> None:
         servers = [] if domain in ("github.com", "github.io") else by_domain.get(domain, [])
         if servers:
             best = min(servers, key=lambda s: len(s["name"]))
-            addons["mcp"] = {"name": best["name"], "url": best.get("remote_url") or best["repository"], "verified_domain": domain}
+            addons["mcp"] = {"install": mcp_install(best["name"]), "url": best["repository"] or best.get("remote_url"), "verified_domain": domain}
         if skill:
             addons["skill"] = skill
         plugin = by_plugin.get(brand(p["name"]))
@@ -423,6 +455,17 @@ def search_need(name: str, queries: list[str], kinds: list[str], limit: int, aud
     def products() -> list[dict]:
         repos = [e for q in queries[:2] for e in guard("products", search_repos, q)]  # 30 GitHub searches/minute
         found = search_products(queries, limit, repos)
+        if sum(p["relevance"] >= 0.75 for p in found) < 5:  # asked in a sentence, or by brand
+            extra = [q for q in category_queries(queries) if q not in queries]
+            if extra:
+                warn(f"'{name}': few direct matches, also searched the categories {extra}", "catalog")
+                have = {brand(p["name"]) for p in found}
+                # An equal share each, or the category with the most famous names buries the others.
+                for q in extra:
+                    share = [p for p in search_products([q], limit) if brand(p["name"]) not in have][:limit // len(extra) + 1]
+                    have |= {brand(p["name"]) for p in share}
+                    found += share
+                found = sorted(found, key=lambda p: -p["score"])[:limit]
         official_addons(found[:8])
         return found
 

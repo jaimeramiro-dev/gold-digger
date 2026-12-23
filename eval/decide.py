@@ -38,7 +38,7 @@ def load(path: str) -> dict:
 def claude(prompt: str, cwd: str, model: str, tools: list[str], extra: list[str] = ()) -> dict:
     cmd = ["claude", "-p", "--model", model, "--output-format", "json", "--setting-sources", "project",
            "--strict-mcp-config", "--no-session-persistence", *extra, "--allowedTools", *tools]
-    p = subprocess.run(cmd, input=prompt, cwd=cwd, capture_output=True, text=True, timeout=1500)
+    p = subprocess.run(cmd, input=prompt, cwd=cwd, capture_output=True, text=True, timeout=480)
     if p.returncode:
         raise RuntimeError((p.stderr or p.stdout)[-500:])
     return json.loads(p.stdout)
@@ -53,7 +53,10 @@ def run(arm: str, skill: str | None, model: str, out: str, only: list[str], jobs
                                 ignore=shutil.ignore_patterns(".git", "eval", "__pycache__", "docs", "assets", ".claude"))
                 tools, extra, prompt = tools + ["Bash(python3:*)", "Read", "Skill"], [], f"/gold-digger {prompt}"
             started = time.time()
-            r = claude(prompt, cwd, model, tools, extra)
+            try:
+                r = claude(prompt, cwd, model, tools, extra)
+            except subprocess.TimeoutExpired:  # what the user would see, too
+                r = {"result": "(no answer: it hung)"}
         row = {"answer": r["result"], "seconds": round(time.time() - started), "cost_usd": r.get("total_cost_usd"), "turns": r.get("num_turns")}
         with LOCK:
             data = load(out)
