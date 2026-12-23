@@ -1,4 +1,55 @@
-# Benchmark results — 2026-12-20
+# Final answers — 2026-12-23
+
+What this measures: the recommendation a person actually receives, not the search results behind
+it. 24 buying decisions with explicit constraints (`decisions.json`), frozen before the skill was
+changed. 12 were used for tuning; the 12 below were held out and never used to tune. Each version
+answered in an empty folder with the same model (Sonnet) and the same web access. A blind judge
+(also Claude) checked the claims against live vendor pages. One run per decision.
+
+| 12 held-out decisions | Claude alone | this version |
+| --- | --- | --- |
+| score out of 10 | 5.5 | 7.8 |
+| meets every stated constraint | 5 of 12 | 11 of 12 |
+| preferred by the judge | 1 | 10 (1 tie) |
+| wrong claims, of those checked | 4 of 44 | 5 of 64 |
+| words | 369 | 284 |
+| cost per answer | $0.03 | $0.17 |
+
+| 12 held-out decisions | previous version (`3efbceb`) | this version |
+| --- | --- | --- |
+| score out of 10 | 4.5 | 7.8 |
+| meets every stated constraint | 5 of 12 | 11 of 12 |
+| preferred by the judge | 2 | 10 |
+| wrong claims, of those checked | 12 of 48 | 3 of 63 |
+| cost per answer | $0.15 | $0.17 |
+
+Read these with care:
+
+- 12 decisions, one run and one judge per comparison. The same answers get slightly different
+  verdicts from one judging to the next (5 and 3 wrong claims above are the same answers).
+- The rate of wrong claims is about the same as Claude alone. The gain over Claude alone is in
+  meeting the constraints and committing to one priced pick, not in making fewer mistakes.
+- The new version costs about five times more per answer than Claude alone, and is slower: most
+  answers took 25 to 57 seconds against about 10. No time is given for the previous version, because
+  the computer went to sleep during its runs.
+- One answer of the previous version (`cms`) was only a follow-up message, after a slow scan.
+  Without that decision its average is 4.6.
+- Lost or tied: `vector` against Claude alone (no sizing), `figma-mcp` (tied with Claude alone,
+  lost to the previous version), `transcribe` (lost to the previous version).
+
+The answers and verdicts are in `results/`. To reproduce:
+
+    python3 eval/decide.py run --arm none --out out.json --only test
+    python3 eval/decide.py run --arm new --skill . --out out.json --only test
+    python3 eval/decide.py judge --arms none,new --out out.json
+    python3 eval/decide.py score --out out.json
+
+The search benchmark below was run again on this version, without the relevance judge: at least
+one defensible pick in 94% of the `test` needs and 59% coverage, the same as before.
+
+---
+
+# Search results — 2026-12-20
 
 32 needs from `needs.json`, frozen before any change (commit `eval: freeze…`). The 16 `test`
 needs were never looked at while tuning. Both versions got the same queries, called the way
@@ -15,7 +66,7 @@ Relevance was judged per result by TypeSafe's Jev (`eval/run.py judge`), the sam
 | defensible picks per 10k tokens read — all | 1.44 | 11.23 | 7.8× |
 | needs with nothing defensible — all | 7 of 32 | 1 of 32 | |
 
-Not measured here: the final answer Claude writes from these results.
+The final answer Claude writes from these results is measured separately, above.
 
 ## Why "100× better" cannot be shown on these metrics
 
