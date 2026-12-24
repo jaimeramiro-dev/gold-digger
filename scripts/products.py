@@ -386,6 +386,34 @@ def search_products(queries: list[str], limit: int = 12, extra: list[dict] | Non
     return balanced(unique, limit)
 
 
+def category_queries(queries: list[str], limit: int = 3) -> list[str]:
+    """What section of the lists a sentence is about. 'managed postgres database in the EU'
+    is about their Database sections; 'shopify alternative' about the ones Shopify is in."""
+    generic = {stem(w) for w in WEAK} | {"other", "general", "misc", "model", "product", "brand", "small", "busines", "develop", "management", "manage"}
+    lists_with: dict[str, set[str]] = {}   # heading word -> lists that use it
+    of_brand: dict[str, dict[str, int]] = {}
+    spelled: dict[str, str] = {}
+    for repo in BROAD_LISTS:
+        for e in read_list(repo):
+            for raw in re.findall(r"[a-z0-9]+", e["category"].lower().replace("e-", "e")):
+                spelled.setdefault(stem(raw), raw)
+            for word in tokens(e["category"]) - generic:
+                lists_with.setdefault(word, set()).add(repo)
+                seen = of_brand.setdefault(brand(e["name"]), {})
+                seen[word] = seen.get(word, 0) + 1
+    votes: dict[str, float] = {}
+    for q in queries:
+        if m := re.match(r"(.+?) alternatives?$", q.strip(), re.I):
+            for word, n in of_brand.get(brand(m.group(1)), {}).items():
+                votes[word] = votes.get(word, 0) + min(n, 3) * 0.4
+        for word in tokens(q):
+            # One list's odd heading is not a category; several lists agreeing is.
+            if len(lists_with.get(word, ())) > 1:
+                votes[word] = votes.get(word, 0) + 1 + 0.2 * len(lists_with[word])
+    best = sorted(votes, key=lambda w: -votes[w])[:limit]
+    return [spelled.get(w, w) for w in best if votes[w] >= 0.5 * votes[best[0]]]
+
+
 def balanced(ranked: list[dict], limit: int, head: int = 6) -> list[dict]:
     """Best first, but with at least two of each way to buy in the head: run it yourself or
     pay someone to. Stars alone would otherwise fill the page with self-hosted projects."""

@@ -30,7 +30,7 @@ Ask for your portfolio. It reads your project and your real usage, maps what the
   What you're missing:
   - Legalize: Spain's legislation as versioned official text, with an official
     MCP. Today every legal search re-reads ~106k tokens of web pages.
-  - VeriFactu: Lars issues invoices and it's mandatory from 2027-01-01.
+  - VeriFactu: Lars issues invoices, so Spain's e-invoicing rules apply to it.
     Nothing clears the bar yet — build it or integrate an API?
 
   What's surplus:
@@ -71,6 +71,8 @@ So Gold Digger has one hard rule: **the model's memory is never a source.** Ever
 
 And the skill *is* the routine: same sources, same bar, same honesty, every run.
 
+Measured on 12 held-out buying decisions, blind-judged against live vendor pages: its pick met every stated constraint in 11 of 12, against 5 of 12 for Claude alone with the same web access. It costs more per answer (about $0.17 against $0.03) and takes longer. It's a small test; [method, losses and raw answers](eval/RESULTS.md).
+
 ## Install
 
 ```bash
@@ -97,7 +99,7 @@ GitHub limits are handled automatically if you have `GITHUB_TOKEN`, `GH_TOKEN`, 
 
 | You say | It does |
 | --- | --- |
-| *"What should I use for payments?"* / *"Supabase or Neon?"* | One pick, the runner-up and when it wins, and how to plug the pick into Claude |
+| *"What should I use for payments?"* / *"Supabase or Neon?"* | One pick with the price at your volume, the catch, the runner-up and when it wins, and how to plug the pick into Claude |
 | *"Build my portfolio"* / *"What am I missing?"* | Needs → audit what you have → live search → keep / add / swap / drop per need |
 | *"Audit my setup"* / *"What can I drop?"* | Same run, focused on what's surplus |
 | *"What's worth my attention?"* | Radar: this week's launches, judged against your portfolio — 1–3 moves or silence |
@@ -122,6 +124,8 @@ The scripts do the mechanical work — fetching, grouping clones, pulling audits
 ## Sources
 
 **Decide and portfolio search (keyword, no date limit):** products and services from practitioner-curated lists read live (developer-first SaaS, free tiers, self-hosted software, open-source alternatives, startup tools, AI tools, plus lists found for your topic on the spot), ranked by how established they are — Chrome usage data for their website, GitHub stars, how many lists agree, how many challengers name them as the one to beat. Each pick comes with what its own maker ships for agents: the official MCP server (domain-verified), skill and Claude plugin. Alongside: [skills.sh](https://skills.sh) with security audits, the Official MCP Registry, Anthropic's plugin marketplace, current AI models with live prices, and Hacker News launches.
+
+**Facts, before any pick:** each finalist's own pricing page, the pages about whatever your decision hangs on, and for open source the licence, what the paid edition keeps, and the install steps. Read live, quoted, linked. What could not be read is reported as unknown.
 
 **Radar (what's new):** MCP Registry updates, GitHub (topics + your needs), Hacker News, release feeds for the AI labs and for whatever is in your stack.
 
