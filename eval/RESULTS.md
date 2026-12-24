@@ -27,6 +27,9 @@ Read these with care:
 
 - 12 decisions, one run and one judge per comparison. The same answers get slightly different
   verdicts from one judging to the next (5 and 3 wrong claims above are the same answers).
+- Claude alone was allowed to search the web but never did: it answered all 12 from memory. This
+  shows what you get by just asking, not what Claude can do when told to search. That comparison
+  (`--arm search`) has not been run yet.
 - The rate of wrong claims is about the same as Claude alone. The gain over Claude alone is in
   meeting the constraints and committing to one priced pick, not in making fewer mistakes.
 - The new version costs about five times more per answer than Claude alone, and is slower: most

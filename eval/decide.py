@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Gold Digger end-to-end benchmark: is the final recommendation better with the skill?
 
-  eval/decide.py run   --arm none --out runs.json                # Claude alone, web search on
+  eval/decide.py run   --arm none --out runs.json                # Claude alone; may search, rarely does
+  eval/decide.py run   --arm search --out runs.json              # Claude alone, told to check live pages
   eval/decide.py run   --arm new --skill . --out runs.json       # Claude + the skill in that folder
   eval/decide.py judge --arms none,new --out runs.json           # blind, checks claims on live pages
   eval/decide.py score --out runs.json
@@ -28,6 +29,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 DECISIONS = json.loads((HERE / "decisions.json").read_text())["decisions"]
 LOCK = threading.Lock()
+SEARCH = "\n\nSearch the web first. Check prices, limits and licences on the vendors' own live pages before you recommend anything, and link them."
 
 
 def load(path: str) -> dict:
@@ -52,6 +54,8 @@ def run(arm: str, skill: str | None, model: str, out: str, only: list[str], jobs
                 shutil.copytree(skill, f"{cwd}/.claude/skills/gold-digger",
                                 ignore=shutil.ignore_patterns(".git", "eval", "__pycache__", "docs", "assets", ".claude"))
                 tools, extra, prompt = tools + ["Bash(python3:*)", "Read", "Skill"], [], f"/gold-digger {prompt}"
+            elif arm == "search":
+                prompt += SEARCH
             started = time.time()
             try:
                 r = claude(prompt, cwd, model, tools, extra)
