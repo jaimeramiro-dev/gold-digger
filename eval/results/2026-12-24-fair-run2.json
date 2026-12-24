@@ -1,0 +1,789 @@
+{
+ "answers": {
+  "hosting-eu": {
+   "new": {
+    "answer": "**Use Hetzner Cloud** (CX23: 2 vCPU, 4 GB RAM, 40 GB NVMe, about \u20ac5.99/month plus VAT). It's a plain Linux VM, so it never sleeps, and it costs well under half your budget. Install Docker on it and run your container.\n\n- **Never sleeps:** a VM runs 24/7 and has no idle spin-down. Fly.io Machines bill by the second while they run, so they're also an always-on option (see the runner-up).\n- **Europe:** Hetzner's checkout links default to the Helsinki (`hel1`) and Nuremberg (`nbg1`) locations. Hetzner also describes its cloud as \"European Cloud\u2026 more data sovereignty\".\n- **Budget:** CX23 is \u20ac5.99/month. CX33 (4 vCPU, 8 GB RAM, 80 GB) is \u20ac8.99/month, and the next step up, CX43, is \u20ac16.49/month, which is over budget. Even with VAT on top, CX33 should stay under \u20ac15, but I haven't calculated the VAT-inclusive total.\n- **Traffic:** EU servers include at least 20 TB of traffic.\n- **The catch:** it's unmanaged, so you handle OS updates, the firewall, TLS (for example Caddy or Traefik) and restarts. Use `restart: always` or `unless-stopped` on the container. The prices shown are excl. VAT, so check the checkout total. I couldn't confirm backup pricing or Docker-specific support. Backups are likely an extra charge, so check that on Hetzner's pricing page.\n\n**Runner-up \u2014 Fly.io:** a `shared-cpu-2x` with 512 MB is $4.39/month and a `shared-cpu-4x` with 1 GB is $8.78/month, billed in USD. Those prices are for Ashburn (US); other regions vary, so check the EU regions. Egress is $0.02/GB in Europe and a dedicated IPv4 is $2.00/month. It's better if you want to `fly deploy` your Dockerfile with no server upkeep and your API is small. Its RAM is much smaller per euro.\n\n**Start:** create a Hetzner Cloud project, pick CX23 in Nuremberg or Helsinki, add your SSH key, install Docker, then run your container behind Caddy.\n\n**In Claude:** I didn't find an official Hetzner MCP or plugin in this search, so there's nothing to install.\n\nPrices read today on [Hetzner Cloud](https://www.hetzner.com/cloud/cost-optimized) and [Fly.io pricing](https://fly.io/pricing).\n\nSources:\n- [Cheap VPS providers Germany (Sliplane)](https://sliplane.io/blog/cheap-vps-providers-germany)\n- [Best Docker hosting in Europe (HostAdvice)](https://hostadvice.com/docker-hosting/europe/)",
+    "seconds": 70,
+    "cost_usd": 0.18073599999999998,
+    "turns": 7
+   },
+   "search": {
+    "answer": "**My pick is Fly.io in Frankfurt, at about $4\u20135 a month. Hetzner would be the better value, but its cheap plans showed as unavailable when I checked.** I couldn't verify everything. Scaleway's pages refused my fetch, and I found no licence or terms pages.\n\n| Option | Verified price | Always on? | Europe | Caveats |\n|---|---|---|---|---|\n| **[Fly.io](https://docs.fly.io/about/pricing)** (see also the [full pricing page](https://fly.io/pricing?view=full)) | shared-cpu-1x 512MB is $3.69/month in Ashburn. Frankfurt has a 1.154 multiplier, so about $4.26 (my arithmetic). A dedicated IPv4 is $2/month and volumes are $0.15/GB/month. | Yes, if you set the machine to never auto-stop. | Frankfurt (fra) | Billed in USD. You manage `fly.toml`. Egress is $0.02/GB. The Developer plan has no minimum spend. |\n| **[Hetzner Cloud](https://www.hetzner.com/cloud/cost-optimized)** | CX23 (2 vCPU, 4 GB, 40 GB, 20 TB traffic) is \u20ac5.99/month excluding VAT. CAX11 (ARM) is \u20ac6.49. | Yes, it's a plain VM. | Falkenstein, Nuremberg and Helsinki | **Every plan showed \"currently unavailable\" when I fetched the page.** I couldn't find an IPv4 price or VAT-inclusive prices. You run Docker yourself. |\n| **[Railway Hobby](https://docs.railway.com/pricing/plans)** | $5/month including $5 of usage. RAM is $10/GB/month and CPU is $20/vCPU/month. | The page doesn't say Hobby sleeps. | Not confirmed for Hobby | An always-on 0.5 GB, 0.5 vCPU service uses about $15 of usage, so it would exceed $5 plus the credit. |\n| **[Render](https://render.com/pricing)** | $7/month for 512 MB and less than 1 CPU | Paid instances are always on. I didn't confirm that free ones sleep. | Frankfurt isn't mentioned on the page | Check the region in the dashboard. |\n| **[Scaleway](https://www.scaleway.com/en/pricing/virtual-instances/)** | Not verified, because the page returned 403. Search snippets suggest about \u20ac6\u20137/month for a DEV1-S. | Yes, it's a VM. | Paris, Amsterdam and Warsaw | Treat the snippets as unconfirmed. |\n\n**Why Fly.io:** it's the cheapest option I could verify, it runs your Docker image directly, and it's in Frankfurt. Set `auto_stop_machines = false` and `min_machines_running = 1` in `fly.toml`. Otherwise it can stop idle machines.\n\n**When to pick something else:**\n- **Hetzner:** if the plans come back in stock, it's the best value for the money. You get 4 GB of RAM for about \u20ac6\u20137 including a possible IPv4 fee, but you handle updates and security yourself. Check [Hetzner's Cloud page](https://www.hetzner.com/cloud/cost-optimized) again before deciding.\n- **Render:** if you want a simple managed service in euros, and a fixed $7 bill matters more than the lowest price.\n\n**Prices and licences:**\n- **VAT:** the Hetzner prices exclude VAT. I couldn't confirm whether the Fly.io prices include it.\n- **Currency:** Fly.io bills in USD, so the euro cost moves with the exchange rate.\n- **Licences:** I didn't check licences or terms of service on any of these. Review each vendor's terms before committing.\n\nSources:\n- [Fly.io pricing docs](https://docs.fly.io/about/pricing)\n- [Fly.io full pricing](https://fly.io/pricing?view=full)\n- [Hetzner Cloud cost-optimized plans](https://www.hetzner.com/cloud/cost-optimized)\n- [Railway pricing plans](https://docs.railway.com/pricing/plans)\n- [Render pricing](https://render.com/pricing)\n- [Scaleway virtual instances pricing](https://www.scaleway.com/en/pricing/virtual-instances/)",
+    "seconds": 43,
+    "cost_usd": 0.17363899500000002,
+    "turns": 10
+   },
+   "none": {
+    "answer": "**Short answer:** If you're happy to manage a small server, use a Hetzner Cloud VPS. If you want a managed platform, use Render (Frankfurt). Prices change often and I haven't checked today's, so confirm them on each pricing page.\n\n**Cheapest and best value: Hetzner Cloud (Germany or Finland)**\n- A small shared-vCPU plan with 2 vCPU and 4 GB RAM costs roughly \u20ac4\u20138 a month. That is far more capacity than the other options at this budget.\n- It never sleeps, and you get full root access to run Docker or Docker Compose.\n- You handle updates and security yourself. A typical setup is Docker Compose, Caddy or Traefik for automatic HTTPS, a firewall, and unattended upgrades.\n- It's a good fit if you're comfortable with basic Linux administration.\n\n**Managed, no sleep: Render (Frankfurt)**\n- The Starter web service is about $7 a month. It runs your Docker image, deploys from Git, and handles TLS. The free tier sleeps, but paid instances don't.\n- It's a good fit if you want zero server administration and are fine paying a bit more for less capacity.\n\n**Other options**\n- **Fly.io (Amsterdam or Paris):** Small machines are a few euros a month, and you can set a minimum of one running machine so it never stops. It's Docker-native but needs more configuration, and billing is usage-based.\n- **OVHcloud VPS (France):** Similar to Hetzner, with VPS plans around \u20ac4\u20137. It's a good choice if you want a French provider.\n- **Scaleway (France/Netherlands):** Serverless Containers with min-scale set to 1 stay always on. A small VPS is also an option.\n- **Railway (EU region):** Easy to use, but billing is usage-based, so the cost can drift.\n\n**Things to check**\n- Avoid free tiers (Render free, Koyeb eco, Cloud Run scale-to-zero). They sleep.\n- Add an external uptime monitor such as UptimeRobot or Better Stack. It's free and tells you when the API goes down.\n- If you need a database, a managed one adds cost. On a VPS you can run Postgres in a container, but you then need your own backups.\n\nIf you tell me your RAM and CPU needs, whether you need a database, and how comfortable you are with server administration, I can pick one and sketch the setup. For a Dockerised API on a VPS, that would be a `docker-compose.yml` with Caddy.",
+    "seconds": 12,
+    "cost_usd": 0.0339342,
+    "turns": 1
+   }
+  },
+  "booking": {
+   "new": {
+    "answer": "**Use Fresha** (Team plan, about \u20ac38.85/month for 3 barbers). It has online booking with a calendar column per barber. Automated SMS and WhatsApp reminders are built into the same plan, so you don't need a second tool.\n\n- **Reminders:** 150 free texts or WhatsApp messages per barber each month, so 450 free across the shop. After that it costs \u20ac0.05 per text or \u20ac0.04\u2013\u20ac0.10 per WhatsApp message.\n- **Price:** \u20ac12.95 per bookable team member per month, so 3 \u00d7 \u20ac12.95. The pricing page also lists a \u20ac19.95 base fee, which looks like the solo plan. Confirm it isn't added on top of the team price during the 7-day trial.\n- **The catch:** a search result said Fresha takes 20% of the first booking from new clients who find you through its marketplace. I didn't confirm this on Fresha's own page, so check it. Card payments cost 1.29% online and 0.99% in person.\n\n**Runner-up: SimplyBook.me.** Its Basic plan is \u20ac11.9/month billed annually and includes 5 providers. Reminders are paid credits: 100 WhatsApp or SMS credits for $8. It's better if you want the lowest fixed fee and send few reminders. I couldn't confirm Basic's booking cap.\n\n**Start:** open a Fresha trial on the Team plan. Add your 3 barbers as bookable team members, then turn on automated WhatsApp notifications.\n\nI assumed euro pricing and no particular country. Prices were read today from [Fresha](https://fresha.com/pricing) and [SimplyBook.me](https://simplybook.me/en/pricing).",
+    "seconds": 52,
+    "cost_usd": 0.17331670000000002,
+    "turns": 5
+   },
+   "search": {
+    "answer": "For 3 barbers, I'd start with **Fresha's Team plan** if you want WhatsApp reminders. It's the only vendor I checked whose own page confirms WhatsApp. If you'd rather have a simple flat price and SMS, **Booksy** is the alternative.\n\nI read each vendor's own pricing page. Squire blocked my fetch, so I have nothing from its own page.\n\n| Vendor | Cost for 3 barbers | Reminders (from its own page) |\n|---|---|---|\n| **[Fresha](https://www.fresha.com/pricing)** | \u20ac12.95 per team member per month, so about \u20ac38.85 (my arithmetic). 7-day free trial, no card needed. | \"Automated text message and WhatsApp notifications.\" The page lists \"150 free per team member monthly\", then \"\u20ac0.05 per text or \u20ac0.04 - \u20ac0.10 per WhatsApp.\" |\n| **[Booksy](https://biz.booksy.com/en-us/pricing)** | $34.99 plus $20 for each extra user, so $74.99 per month plus tax (my arithmetic). 14-day trial, no commitment. | \"Appointment confirmations and reminders are always free.\" The page doesn't name the channel and doesn't mention WhatsApp. It includes 2,000 SMS marketing messages a month. |\n| **[Acuity](https://acuityscheduling.com/pricing)** | Standard is $27/month on what is probably the annual rate, or $34 monthly. It allows up to 6 calendars. 7-day trial. | Text (SMS) reminders from Standard up. No WhatsApp, and the page gives no message limits or costs. |\n| **[Cal.com](https://cal.com/pricing)** | Teams is $12 per user per month billed yearly, or $16 monthly. For 3 users that's $36 or $48. 14-day trial. | Email and SMS notifications. No WhatsApp on the page. |\n| **Squire** | Unknown. [Its pricing page](https://www.getsquire.com/pricing) returned 403 to me. | Unknown. |\n\n**Caveats on these figures**\n- **Fresha's currency:** The page I got shows only euros, with 21% sales tax excluded. Your region may see different prices, so check the page yourself.\n- **Fresha's allowance:** The page doesn't say whether the 150 free messages are per barber or pooled. My guess is 450 a month across the shop, which is plenty for a 3-chair shop.\n- **Fresha's commission:** The page mentions a one-time fee on brand-new clients who find you through its marketplace, but the fee cell says \"Free\" and no amount is given. Ask Fresha before you sign up.\n- **Fresha's card fees:** They are 1.29% for online payments and 0.99% in person. You can take payment elsewhere.\n- **Booksy's Boost:** It's optional, with a one-time 30% fee on a new client's first visit, up to $100. Booksy says it charges no commission on clients who book through your own link.\n- **Acuity's pricing:** The page didn't label which price is annual and which is monthly, so the lower figure is my guess.\n- **Cal.com's licence:** I couldn't confirm it. The repo I reached was a fork called [cal.diy](https://github.com/calcom/cal.diy), which says it's MIT-licensed with all enterprise code removed. Earlier search results said the main Cal.com project is AGPLv3 with some commercial parts. Cal.com is also a general scheduler rather than a barber tool.\n\n**How I'd choose**\n1. **Want WhatsApp reminders, lowest cost:** Fresha Team.\n2. **Want a flat $74.99-a-month price, SMS reminders and a barber-focused app:** Booksy. Confirm in the trial that reminders go out as SMS and not only as app notifications.\n3. **Squire:** Worth a look, since it's built for barbershops. Get its price and reminder details straight from its sales page or a trial.\n\nI'd run the Fresha and Booksy free trials side by side with a test booking to your own phone. That will show you which reminder channel you actually get.\n\nSources:\n- [Fresha pricing](https://www.fresha.com/pricing)\n- [Booksy US pricing](https://biz.booksy.com/en-us/pricing)\n- [Acuity Scheduling pricing](https://acuityscheduling.com/pricing)\n- [Cal.com pricing](https://cal.com/pricing)\n- [Cal.diy on GitHub](https://github.com/calcom/cal.diy)\n- [Squire pricing](https://www.getsquire.com/pricing) (blocked, not read)",
+    "seconds": 48,
+    "cost_usd": 0.18746090499999998,
+    "turns": 11
+   },
+   "none": {
+    "answer": "For a 3-barber shop, you don't need to build anything. Use an off-the-shelf booking app. These are the best fits:\n\n**Top picks**\n\n1. **Booksy**: Built for barbers and salons. Clients can find you through its marketplace, and it handles online booking, automatic SMS and push reminders, deposits, and no-show fees. It's the most barber-specific option, though it charges per staff member, and some features cost extra.\n2. **Squire**: Built specifically for barbershops. It has a strong barber-focused feature set (booking, payments, reminders, payroll and commissions), but it's priced higher.\n3. **Fresha**: It has no monthly subscription and charges fees on payments and some add-ons. It's a good low-cost starting point, with online booking and SMS reminders. Check the current SMS pricing, since messages can cost extra.\n4. **Acuity Scheduling or Square Appointments**: These are simpler and more general. Square Appointments is a good fit if you already use Square for payments, and it has a free tier for individuals.\n\n**WhatsApp vs. SMS**\n\n- Most barber-specific apps (Booksy, Fresha, Squire) default to **SMS and push notifications**. Native WhatsApp reminders are less common.\n- If your clients mainly use WhatsApp (common in Latin America, Europe, and parts of Asia and Africa), look at tools with WhatsApp Business API integration, such as **Trafft**, **Setmore** (via integrations), **Calendly or Acuity with Zapier**, or regional tools like **Agendapro**, **Reservio**, or **Timely**.\n- A cheaper workaround is to use any booking app and connect it to WhatsApp reminders through **Zapier/Make** and a provider like Twilio or WATI. This adds some setup and per-message costs.\n\n**What to check before choosing**\n\n- Does each barber get their own calendar, services, and working hours?\n- Can clients pick a barber, or choose \"any available\"?\n- Are reminders included in the price, or billed per message?\n- Does it support deposits or no-show fees? These cut no-shows a lot.\n- Does it work with your payment processor?\n- Is there a free trial? Most of these have one, so try 2 of them for a week.\n\n**My recommendation**: If you're in the US, UK, or Canada and SMS is fine, start with **Booksy** or **Fresha**. If WhatsApp is essential, tell me your country, and I can suggest tools that handle it natively.\n\nPricing and features change often, so confirm current plans on each vendor's site before you commit.",
+    "seconds": 9,
+    "cost_usd": 0.030626200000000003,
+    "turns": 1
+   }
+  },
+  "transcribe": {
+   "new": {
+    "answer": "**Use AssemblyAI** (pay-as-you-go, `assemblyai-stt-3-7`, about $46/month at 200 hours). It's $0.21/hr for recorded audio. Speaker diarization is a $0.02/hr add-on, so $0.23/hr \u00d7 200 h = $46. It has no minimums or contracts, and you get $50 in free credits to test on your own calls.\n\n- **Spanish:** AssemblyAI's pricing page says STT-3.7 covers 32 languages. It doesn't name Spanish. A search result lists a dedicated Spanish page with flat pricing across dialects, which is a vendor claim. Test a few of your own calls first.\n- **Speaker labels:** turn on `speaker_labels` in the request.\n- **The catch:** multichannel audio is billed per channel. If your calls are recorded as 2-channel stereo and you submit them that way, 200 call-hours bill as 400 hours, about $92/month. Send mono, or confirm how your recordings are split.\n\n**Runner-up \u2014 Deepgram Nova-3 Multilingual:** $0.0058/min for transcription plus $0.0020/min for diarization, so about $0.47/hr, or roughly $94/month. I couldn't tell which pricing-table column those rates sit in. Pick it if you need streaming or its latency, since for recorded calls it costs about twice as much.\n\n**One more to check:** a search result lists Soniox at $0.10/hr for recorded audio, with diarization said to be included. That comes from a vendor comparison page, and I didn't read Soniox's own pricing page. If it holds, it would be cheaper than AssemblyAI.\n\n**Start:** `pip install assemblyai`, set `speech_models=[\"assemblyai-stt-3-7\"]` and `speaker_labels=True`, and run 5\u201310 real calls. Check the speaker splits on overlapping speech.\n\nPrices read today on [AssemblyAI pricing](https://assemblyai.com/llms/pricing.md) and [Deepgram pricing](https://deepgram.com/pricing). Soniox figure from a [search result](https://soniox.com/compare-stt/soniox-vs-assemblyai/spanish).",
+    "seconds": 43,
+    "cost_usd": 0.1660568,
+    "turns": 5
+   },
+   "search": {
+    "answer": "**Recommendation: AssemblyAI with Universal-2 (async) plus its diarization add-on. It comes to about $34/month for 200 hours.** Use AssemblyAI-STT-3.7 instead if accuracy matters more than price. Deepgram Nova-3 is the main alternative.\n\nPrices below are from each vendor's own page, read today (2026-12-24). I read them through a fetch sub-agent, so they are its reports, not my own reads.\n\n| Option | Rate | 200 h/month | Notes |\n|---|---|---|---|\n| [AssemblyAI](https://www.assemblyai.com/pricing) Universal-2 + diarization | $0.15 + $0.02 = $0.17/hr | **~$34** | Spanish is in the \"High (\u226410% WER)\" tier per its [models page](https://www.assemblyai.com/llms/models.md). |\n| AssemblyAI STT-3.7 + diarization | $0.21 + $0.02 = $0.23/hr | **~$46** | Spanish is explicitly listed. |\n| [Deepgram](https://deepgram.com/pricing) Nova-3 monolingual | $0.0043/min = $0.258/hr | **~$52** | Diarization is included for pre-recorded audio. |\n| Deepgram Nova-3 multilingual | $0.0052/min = $0.312/hr | **~$62** | The page doesn't say which tier Spanish uses. |\n| [OpenAI](https://developers.openai.com/api/docs/pricing) gpt-4o-transcribe-diarize | $0.006/min = $0.36/hr | **~$72** | Deprecated, with shutdown listed as Feb 26, 2027 (see [deprecations](https://developers.openai.com/api/docs/deprecations.md)). Skip it. |\n| [Google](https://cloud.google.com/speech-to-text/pricing) V2 Standard | $0.016/min = $0.96/hr | **~$192** | Dynamic batch is $0.003/min (~$36), but the page doesn't mention diarization or price Chirp 3 separately, so I can't confirm it fits. |\n\n**Caveats**\n- **Spanish diarization at AssemblyAI is inferred, not stated.** The pricing page puts no language restriction on diarization, and both models support Spanish. Test it before you commit.\n- **Stereo calls cost more at AssemblyAI.** It bills multichannel audio per channel. If your calls are recorded with one speaker per channel, the cost roughly doubles to about $68/month on Universal-2. Mono audio avoids that, and diarization is then what separates the speakers. [Google](https://cloud.google.com/speech-to-text/pricing) also bills each channel separately. I didn't see this for Deepgram.\n- **Deepgram's cheapest tier isn't relevant to you.** Growth is $4,000+/year prepaid, which is far above 200 hours/month. Pay-as-you-go has no minimums. It also comes with a $200 free credit, which covers roughly 700+ hours.\n- **Free credit at AssemblyAI is $50**, enough for about 290 hours on Universal-2 with diarization.\n- **Speaker limits at AssemblyAI:** up to 30 speakers on audio longer than 10 minutes, which is plenty for phone calls.\n- **I found no async rate limits** on either vendor's page. The numbers shown are for streaming only. If you need heavy parallel batch processing, confirm with them.\n- **I didn't check licences or terms.** That covers data retention, training on your audio, and call-recording or PII requirements. Read these before sending customer calls, especially if the calls are regulated.\n- **I didn't test accuracy.** Telephone audio is 8 kHz and Spanish dialects vary, so cost and quality can diverge. Run 5\u201310 representative calls through AssemblyAI and Deepgram using the free credits, then compare word error rate and speaker-label quality. A gap of about $15/month won't matter if one is clearly more accurate.\n\nSources:\n- [AssemblyAI pricing](https://www.assemblyai.com/pricing)\n- [AssemblyAI models and languages](https://www.assemblyai.com/llms/models.md)\n- [Deepgram pricing](https://deepgram.com/pricing)\n- [OpenAI pricing](https://developers.openai.com/api/docs/pricing)\n- [OpenAI gpt-4o-transcribe-diarize model page](https://developers.openai.com/api/docs/models/gpt-4o-transcribe-diarize)\n- [OpenAI deprecations](https://developers.openai.com/api/docs/deprecations.md)\n- [Google Cloud Speech-to-Text pricing](https://cloud.google.com/speech-to-text/pricing)",
+    "seconds": 47,
+    "cost_usd": 0.19892701000000002,
+    "turns": 10
+   },
+   "none": {
+    "answer": "**Short answer:** use AssemblyAI. If your recordings are stereo with one speaker per channel, also use per-channel transcription instead of diarization. I'm going from memory, and these prices change often, so check each vendor's pricing page before you commit.\n\n**Rough monthly cost for 200 hours (12,000 minutes):**\n\n| Option | Approx. price | Per month | Notes |\n|---|---|---|---|\n| **AssemblyAI** (Universal + speaker labels) | ~$0.15\u20130.17/hr | **~$30\u201335** | Supports Spanish, and diarization is a cheap add-on |\n| Deepgram Nova-3 (multilingual, batch) | ~$0.30\u20130.35/hr | ~$60\u201375 | Fast, with good telephony models |\n| OpenAI `gpt-4o-transcribe-diarize` | ~$0.36/hr | ~$70 | Simple to integrate |\n| Groq Whisper large-v3-turbo | ~$0.04/hr | ~$8 | **No diarization**, so you'd add pyannote yourself |\n| AWS Transcribe / Google STT | ~$1.40/hr list | ~$250\u2013290 | Volume tiers help, but it's still the priciest |\n| Self-hosted WhisperX + pyannote | GPU time only | ~$10\u201330 | Cheapest in dollars, but you maintain it |\n\n**Things that matter more than the sticker price:**\n\n- **Check your channel layout first.** Many call recorders save the caller and agent on separate channels. If yours does, transcribe each channel on its own and merge by timestamp. That gives you perfect speaker labels with no diarization errors, and most vendors bill it at the same or a similar rate.\n- **Phone audio is 8 kHz.** Accuracy on narrowband Spanish varies by vendor, especially with regional accents and code-switching. Run 10\u201320 of your own calls through your top two or three candidates and compare word error rate. A free-tier test costs almost nothing, and a few points of accuracy can matter more than a $30 price gap.\n- **At 200 hours a month, self-hosting rarely pays off.** You'd save maybe $20\u201350 a month, which an hour of engineering time cancels out. It only makes sense if you have privacy or data-residency requirements, or if volume grows 10x or more.\n- **Ask about volume and commitment discounts.** At your scale, AssemblyAI and Deepgram both offer them, and Deepgram has often run promotional credits.\n\nMy suggestion is to test AssemblyAI and Deepgram on a sample of your real calls, using channel-split transcription if your audio allows it. Pick whichever has the lower error rate, since both cost well under $100 a month at your volume.\n\nI can write a small script to benchmark them on your sample files if you'd like.",
+    "seconds": 14,
+    "cost_usd": 0.0375702,
+    "turns": 1
+   }
+  },
+  "push": {
+   "search": {
+    "answer": "**Use FCM through `@react-native-firebase/messaging` if your app is bare React Native. If it's an Expo app, use Expo's push service.** Both are free at 50,000 users. OneSignal's free plan no longer covers an app your size.\n\nI read each vendor's own page, and the figures below come from those pages.\n\n| Option | Cost at 50k users | Limits that matter | Licence |\n|---|---|---|---|\n| **FCM** | $0. [Pricing page](https://firebase.google.com/pricing) lists Cloud Messaging as \"No-cost\". | Default quota of 600k messages per minute per project, and no message-count cap is listed. A single Android device can get up to 240 messages per minute and 5,000 per hour. See the [quotas page](https://firebase.google.com/docs/cloud-messaging/throttling-and-quotas). | I couldn't confirm the licence of [react-native-firebase](https://github.com/invertase/react-native-firebase). The page only links to a LICENSE file. |\n| **Expo push service** | $0. The [FAQ](https://docs.expo.dev/push-notifications/faq/) says \"There is no cost associated with sending notifications through Expo push notification service.\" | 600 notifications per second per project. Expo promises \"best effort\" delivery and no SLA. | [expo/expo](https://github.com/expo/expo) and [expo-server-sdk-node](https://github.com/expo/expo-server-sdk-node) are MIT. |\n| **OneSignal** | About $19 plus 50,000 \u00d7 $0.012, so roughly **$619 a month**. This is my arithmetic from the published rates. | The free plan is capped at 1,000 monthly active users. Above that, mobile push stops. | I couldn't confirm the licence of [react-native-onesignal](https://github.com/OneSignal/react-native-onesignal). |\n\nOneSignal's rates are on its [pricing page](https://onesignal.com/pricing). The 1,000-user cap and what happens above it are in its [billing FAQ](https://documentation.onesignal.com/docs/en/billing-faq). The FAQ says the cap applies to existing customers from October 1, 2026, so older blog posts that describe a bigger free tier are out of date.\n\n**Choosing between FCM and Expo**\n- **Expo push service:** Pick this if you're on Expo. It's the simplest setup, with one token format and one HTTP API for both iOS and Android. Sending 50,000 notifications at 600 per second takes about 83 seconds, which is fine for most apps.\n- **FCM:** Pick this if you're bare React Native or want an SLA-style provider, since Expo makes no delivery promise. It also fits better if you need very fast bulk sends or topic messaging. Expo's service forwards to FCM and APNs anyway, so FCM is one fewer hop.\n\n**What the free options don't give you**\n- **Dashboard:** FCM and Expo have no marketing dashboard like OneSignal's. You write the send logic on your server, or use Firebase's console for simple campaigns.\n- **Licence checks:** I couldn't read the licence names for react-native-firebase or react-native-onesignal. Open their LICENSE files before you ship. I also didn't confirm a package-level licence for `expo-notifications`. The repo as a whole is MIT.\n- **Quota changes:** FCM says its limits \"are subject to change\". Re-check the quotas page before launch.",
+    "seconds": 41,
+    "cost_usd": 0.15900419000000002,
+    "turns": 9
+   },
+   "none": {
+    "answer": "**Short answer: use Firebase Cloud Messaging (FCM) for delivery, either directly or through Expo's push service. For 50k users, you'll likely pay $0.**\n\n## Options\n\n**1. FCM + APNs directly (cheapest, most control)**\n- FCM is free with no message limits. It also relays to iOS through APNs.\n- Use `@react-native-firebase/messaging`, which works on bare RN and Expo dev builds.\n- You'll need a small backend, such as a Cloud Function or your existing server, to store device tokens and send messages with the Firebase Admin SDK.\n- Cost: $0 for the push delivery. You only pay for whatever hosts your backend, and that is often free-tier too.\n\n**2. Expo Push Notifications (easiest, still free)**\n- If you're on Expo, `expo-notifications` plus Expo's push API wraps FCM and APNs in one HTTP endpoint.\n- The basic service is free. Rate limits are generous, and 50k users is well within them.\n- It's the least code, but you depend on Expo's relay.\n\n**3. OneSignal (dashboard, segmentation, A/B tests)**\n- It has a free tier that covers unlimited mobile push subscribers. Paid plans add things like advanced analytics and journeys.\n- Choose it if non-developers need to send campaigns without you.\n- Check their current pricing page, since tiers change.\n\n**4. Avoid, or only use if you need the extras**\n- Braze, Iterable, Airship, and similar tools are built for large marketing teams and cost thousands per month. They're overkill here.\n\n## My recommendation\n\n- **Engineers send the notifications (transactional, event-triggered):** use FCM directly, or Expo Push if you're already on Expo.\n- **Marketing needs a UI to send campaigns:** use OneSignal's free tier.\n\n## Things that cost time more than money\n- **iOS needs an Apple Developer account** ($99/year) and an APNs key. You'd need that anyway to publish.\n- **Android 13+ requires a runtime permission prompt.** Ask at a good moment, not on first launch, because that affects opt-in rates.\n- **Clean up stale tokens.** FCM and Expo return errors for uninstalled apps. Delete those tokens so you don't keep sending to dead devices.\n- **Batch and queue sends** if you broadcast to all 50k at once, to avoid spikes on your backend.\n\nIf you tell me whether you're on Expo or bare React Native, and whether you need a campaign dashboard, I can give you a concrete setup. I can also set it up in your project if you'd like.",
+    "seconds": 10,
+    "cost_usd": 0.0307562,
+    "turns": 1
+   },
+   "new": {
+    "answer": "Checking the last pricing details, then I'll give you the answer.\n\n**Use Firebase Cloud Messaging (FCM)**, which should cost $0/month at 50,000 users. Firebase's pricing page lists Cloud Messaging (FCM) as \"No-cost\". You'd send from your own backend, or from a Cloud Function, to your users' device tokens. Skip a paid layer that charges per user.\n\n- **Budget:** OneSignal's free plan covers \"up to 1,000 monthly active users\" for mobile push. Above that it charges $0.012 per monthly active user plus a Growth platform fee starting at $19/mo. If all 50,000 users are active in a month, that's about $619/mo.\n- **The catch:** FCM only delivers messages. There's no campaign dashboard, segmentation or scheduling, so you build targeting yourself. If you need those, that's what OneSignal's fee buys.\n\n**Runner-up: Expo Push Service.** It's better if your app already uses Expo, because it handles FCM and APNs credentials for you. Its docs set a limit of 600 notifications per second per project, and they say it has no SLA. I couldn't find a stated price on the docs pages I read, so confirm that before you commit.\n\n**Start:** Add `@react-native-firebase/messaging`, upload your APNs key in the Firebase console, and store each device token in your database.\n\nRead today on [Firebase pricing](https://firebase.google.com/pricing), [OneSignal pricing](https://onesignal.com/pricing) and [Expo's sending docs](https://docs.expo.dev/push-notifications/sending-notifications/).",
+    "seconds": 61,
+    "cost_usd": 0.19699473499999998,
+    "turns": 8
+   }
+  },
+  "forms": {
+   "search": {
+    "answer": "**Tally's free plan is the best fit.** It takes file uploads, emails you the answers, and has no stated submission cap. I read each vendor's own page today (2026-12-24). The Web3Forms pricing page refused to load, so one of its figures below is unverified.\n\n## Recommendation: Tally (free)\n- **Submissions:** \"unlimited forms and submissions, completely free\", subject to fair-use guidelines. It gives no number, so 100 a month should be fine.\n- **File uploads:** \"Collect file uploads\" is on the free list, with a **10 MB per-file limit**. Pro removes that limit. I found no total storage cap.\n- **Email:** the free plan includes \"Self email notifications\", which send each submission to you.\n- **Branding:** free forms carry Tally branding, and Pro removes it. Custom domains are also Pro. I couldn't confirm from the page how embedding on your own site works on free, so check that before you commit.\n- **Pro price, if you outgrow free:** \u20ac20 a month.\n- **Page:** [tally.so/pricing](https://tally.so/pricing)\n\n## Alternatives\n| Vendor | Free tier | Fits your need? |\n|---|---|---|\n| [Jotform](https://www.jotform.com/pricing/) | 100 submissions a month, 100 MB upload space | It sits exactly at your volume with no headroom. The page doesn't say explicitly that free includes uploads. The first paid plan is $39 a month. |\n| [Basin](https://usebasin.com/pricing) ([plan comparison](https://docs.usebasin.com/plan-comparison/)) | 50 submissions a month, 100 MB file storage | **No.** It's half your volume. It works with a form on your own site, but the first paid plan, Starter, is $12.50 a month billed yearly. |\n| [Formspree](https://formspree.io/plans) | 50 submissions a month, **0 GB of file uploads** | **No.** Uploads need Personal. The page shows both $10 and $15 a month for it, so confirm the price. |\n| [Web3Forms](https://docs.web3forms.com/getting-started/pro-features/file-attachments) | Uploads are a Pro feature | **No on free.** Its [pricing page](https://web3forms.com/pricing) returned 403 to me, so I couldn't verify its price or free-plan limits. |\n| Netlify Forms ([billing docs](https://docs.netlify.com/manage/forms/usage-and-billing/)) | New credit-based plans: \"Forms are free and unlimited\". Legacy free plan: 100 submissions per site per month. | It's only worth considering if your site is already on Netlify. I found no upload allowance or size limit in the docs. |\n\n## Licences\nAll of these are hosted services under their own terms, not open-source software. I didn't find or read their terms-of-service pages, so I can't say anything about commercial-use restrictions. Skim Tally's terms before you use it for business submissions.\n\n## Caveats\n- Tally's fair-use guidelines aren't quantified. 100 a month is very unlikely to hit them, but nothing on the pricing page guarantees it.\n- If the 10 MB file limit is too small, Tally Pro at \u20ac20 a month removes it. Basin Starter at about $12.50 a month would then be cheaper, though 250 submissions a month and 500 MB of storage may be more than you need.\n\nI can set up the Tally form or draft the embed code for your site if you'd like.\n\nSources:\n- [Tally pricing](https://tally.so/pricing)\n- [Jotform pricing](https://www.jotform.com/pricing/)\n- [Basin pricing](https://usebasin.com/pricing)\n- [Basin plan comparison](https://docs.usebasin.com/plan-comparison/)\n- [Formspree plans](https://formspree.io/plans)\n- [Formspree account limits](https://help.formspree.io/articles/account-management/account-limits)\n- [Web3Forms file attachments docs](https://docs.web3forms.com/getting-started/pro-features/file-attachments)\n- [Netlify Forms usage and billing](https://docs.netlify.com/manage/forms/usage-and-billing/)\n- [Netlify legacy pricing plans](https://docs.netlify.com/manage/billing/billing-for-legacy-plans/legacy-pricing-plans/)",
+    "seconds": 43,
+    "cost_usd": 0.18760394999999996,
+    "turns": 9
+   },
+   "new": {
+    "answer": "**Use Tally** (free plan, \u20ac0/month). It takes file uploads and emails you every submission, with no cap on submissions. Your 100 a month is well within it.\n\n- **File uploads:** free on every plan, and visitors don't need an account. Files up to 10 MB each. You can restrict file types and allow several files per submission.\n- **Email to you:** \"Self email notifications\" is on the free plan.\n- **Volume:** the free tier lists unlimited forms and submissions.\n- **On your site:** build the form in Tally's editor, then paste its embed code into your page. You don't need a backend.\n- **The catch:** files above 10 MB need Pro. The pricing page says \u20ac20/month billed yearly. The file-upload help page says $29/month. I didn't confirm which price applies, so check before upgrading. I also couldn't confirm whether uploaded files arrive as email attachments or as links. Send yourself one test submission to see. The files are stored in your Tally dashboard either way.\n\n**Runner-up \u2014 Formspree:** a plain HTML form posting to their endpoint. It's worse for you. Its pricing page shows 0 GB of file uploads and 50 submissions a month on Free. File uploads start on Personal at $15/month ($10/month billed yearly, 200 submissions). Better only if you want to keep your own HTML form and have no use for a form builder. A web search turned up other form backends, such as Forminit and Web3Forms, but their free-tier numbers conflicted across sources and I didn't verify them against the vendors' pages.\n\n**Start:** sign up at tally.so, create a form, type `/file` to add the upload block, then set the notification in the form's Integrations/Settings. Paste the embed into your site.\n\nPrices read today on https://tally.so/pricing, https://tally.so/help/file-uploads and https://formspree.io/plans.\n\nWhat is your site built with (plain HTML, WordPress, Webflow)? I can give the exact embed step.",
+    "seconds": 51,
+    "cost_usd": 0.1655512,
+    "turns": 6
+   },
+   "none": {
+    "answer": "Here are the options that fit about 100 submissions a month. Free tiers change often, so check each pricing page before you commit.\n\n**Easiest: a hosted form builder**\n- **Jotform** has a free tier of about 100 submissions a month, file upload fields, and email notifications. It's the closest match to your numbers, but the free storage cap is small (about 100 MB), so large files will fill it.\n- **Google Forms** is fully free with no submission cap. Uploads land in your Google Drive, and respondents must sign in to Google, which puts many visitors off. You get email alerts through the Responses tab or an add-on.\n- **Tally** or **Fillout** are worth a look. Their free tiers are generous, but I'm not sure whether uploads are free, so check.\n\n**If you want the form to match your site's design**\n- **Netlify Forms** is free at about 100 submissions a month and supports file inputs. It only works if the site is hosted on Netlify.\n- **Formspree**, **Basin** and **Web3Forms** have free tiers, but file uploads are usually a paid feature. Check before you build on them.\n\n**Fully free and under your control**\n- Build your own with a **Cloudflare Worker** that receives the form and sends the email through **Resend** (free tier of about 3,000 emails a month). This has no submission cap and no vendor lock-in. It takes more setup, and you'd have to handle spam and file-size limits yourself.\n\nIf you want something quick, I'd pick Jotform, or Google Forms if sign-in isn't a problem. If you want a form embedded in your own page, I can build the HTML and the Worker code.\n\nTo point you to the right one, I need to know:\n1. What your site is built on or hosted with (WordPress, Netlify, Squarespace, plain HTML and so on).\n2. How large the uploaded files will be and what types they are.\n3. Whether you want the files attached to the email or just linked.",
+    "seconds": 12,
+    "cost_usd": 0.0336622,
+    "turns": 1
+   }
+  },
+  "vector": {
+   "search": {
+    "answer": "**Recommendation: use pgvector on the Postgres you already run.** At 2 million documents it is the cheapest option, because you add no new service or bill. Check two things first: whether your host offers pgvector, and how much RAM and disk it has.\n\n## Sizing (my arithmetic from the pgvector formulas)\n\nI don't know your embedding dimension, so here are two common cases for 2M vectors. The row sizes use the README's storage formulas. The index sizes are rough estimates, not README figures.\n\n| Dimensions | `vector` (float32) | `halfvec` (float16) |\n|---|---|---|\n| 1536 | about 12.3 GB | about 6.2 GB |\n| 768 | about 6.2 GB | about 3.1 GB |\n\nAn HNSW index adds more on top of that, roughly the same order as the data.\n\n## What the vendors' pages say\n\n**pgvector** ([README](https://github.com/pgvector/pgvector)):\n- **Licence:** the README doesn't name one. The [LICENSE file](https://github.com/pgvector/pgvector/blob/master/LICENSE) reads like the PostgreSQL licence (permissive), but it never uses that name, so that's my inference.\n- **Storage per vector:** `4 * dimensions + 8` bytes for `vector`, and `2 * dimensions + 8` for `halfvec`.\n- **HNSW and IVFFlat index limits:** `vector` up to 2,000 dimensions and `halfvec` up to 4,000. So 3072-dimension embeddings can only be indexed as `halfvec`.\n- **Index build:** builds are much faster when the graph fits in `maintenance_work_mem`. On a managed host you may be limited in how high you can set it.\n- **Scaling advice:** the README suggests `halfvec` for tables and binary quantization with re-ranking for indexes.\n\n**Pinecone** ([pricing](https://www.pinecone.io/pricing/), [cost docs](https://docs.pinecone.io/guides/manage-cost/understanding-cost)), page updated November 2026:\n- **Plans:** Free (Starter) is capped at 2 GB. Builder is $20/month with up to 10 GB. Standard has a $50/month minimum.\n- **Standard rates:** storage is $0.33/GB/month. Reads are $16\u2013$18 per million read units. Writes are $4\u2013$4.50 per million write units.\n- **Read cost:** a query costs 1 read unit per GB in the namespace. For about 12 GB in one namespace, that is roughly 12 units per query, or about $190\u2013$215 per million queries by my arithmetic. Splitting data into namespaces would lower it.\n- **Storage is cheap:** at 12 GB it is about $4/month, but the minimum applies.\n\n**Qdrant** ([pricing](https://qdrant.tech/pricing/), [billing docs](https://qdrant.tech/documentation/cloud-pricing-payments/)):\n- **Free tier:** 0.5 vCPU, 1 GB RAM and 4 GB disk. That is too small for 2M vectors, and idle free clusters get suspended.\n- **Paid tier:** it is billed hourly on vCPU, memory and disk. I couldn't find per-unit rates on those pages. They point to a [calculator](https://cloud.qdrant.io/calculator) that I didn't read, so I can't give you a Qdrant price.\n- **Licence:** the open-source server is [Apache 2.0](https://github.com/qdrant/qdrant), so self-hosting is free.\n\n## Which to pick\n\n1. **Stay on Postgres with pgvector.** Store `halfvec`, build an HNSW index, and the extra cost is mostly disk. Query cost doesn't scale per request. Scale the host up if you need more RAM.\n2. **Pinecone** is the fallback if your host can't run pgvector or index builds are too slow. It will cost at least $20\u2013$50/month, plus per-query charges that grow with namespace size.\n3. **Qdrant** is worth pricing in its calculator only if Postgres can't keep up on latency.\n\n## What I didn't check\n\n- **Your host:** you didn't name it, so I haven't confirmed that it supports pgvector or what its limits are. Tell me which one and I'll check its docs.\n- **Pinecone page:** the pricing page shows promos running through December 31, 2026, so recheck it in January.\n- **Fetch method:** I read the pages through a fetch agent, so the quotes are its reports, not my own reading.\n\nSources:\n- [pgvector README](https://github.com/pgvector/pgvector)\n- [pgvector LICENSE](https://github.com/pgvector/pgvector/blob/master/LICENSE)\n- [Pinecone pricing](https://www.pinecone.io/pricing/)\n- [Pinecone cost docs](https://docs.pinecone.io/guides/manage-cost/understanding-cost)\n- [Qdrant pricing](https://qdrant.tech/pricing/)\n- [Qdrant billing docs](https://qdrant.tech/documentation/cloud-pricing-payments/)\n- [Qdrant on GitHub](https://github.com/qdrant/qdrant)",
+    "seconds": 55,
+    "cost_usd": 0.16407726000000003,
+    "turns": 8
+   },
+   "none": {
+    "answer": "**Use pgvector in your existing Postgres.** At 2M documents it's the cheapest option, and you don't need a separate vector database.\n\n**Storage math** (one embedding per document):\n\n| Dimensions | Raw size (float32) | With HNSW index (about 1.5\u20132\u00d7) |\n|---|---|---|\n| 384 | ~3 GB | ~6 GB |\n| 768 | ~6 GB | ~12 GB |\n| 1536 | ~12 GB | ~24 GB |\n| 3072 | ~24 GB | ~48 GB |\n\nIf you chunk documents into several embeddings each, multiply these numbers by the chunk count.\n\n**Ways to cut cost:**\n- **Use `halfvec` (float16).** It halves storage and index size, and recall barely changes. It's supported in pgvector 0.7 and later.\n- **Reduce dimensions.** Many models (OpenAI text-embedding-3, for example) let you truncate to 512\u20131024 dimensions with little quality loss.\n- **Use binary quantization.** It shrinks vectors about 32\u00d7 and works well as a first-pass filter with a re-rank. It's only worth the added complexity if the other options aren't enough.\n- **Keep the HNSW index in RAM.** Query latency drops sharply once the index spills to disk. Size your instance's memory to roughly the index size, which is the main cost driver. Build the index with a high `maintenance_work_mem`.\n- **Store embeddings in a separate table** keyed by document ID. This keeps your main table lean and makes re-embedding with a new model easier.\n\n**Check first:**\n1. Whether your managed host supports pgvector. Most do, including RDS, Cloud SQL, Supabase, Neon, and Azure.\n2. Your Postgres version and RAM.\n\n**When to look elsewhere:**\n- If you'd rather not size RAM for the index, use a disk-based option such as pgvectorscale (DiskANN), if your host supports it.\n- If you need heavy filtered search, very high QPS, or a corpus that will grow past roughly 10\u201320M vectors, a dedicated store such as Qdrant or Turbopuffer becomes worth the extra cost. Turbopuffer keeps data in object storage, so it's cheap at rest.\n\n**My recommendation:** use pgvector with `halfvec`, 768\u20131024 dimensions, and an HNSW index. That comes to about 4\u20138 GB total, which fits on a modest instance.\n\nIf you tell me your embedding model, whether you chunk documents, your query rate, and your host, I can give a more specific sizing.",
+    "seconds": 9,
+    "cost_usd": 0.030678200000000003,
+    "turns": 1
+   },
+   "new": {
+    "answer": "**Use pgvector** in your existing Postgres, with the `halfvec` type and an HNSW index. It adds no new service or bill, and your vectors stay next to your documents for joins and backups. The repo is `pgvector/pgvector`, with 24110 stars, last pushed 2026-12-23.\n\n- **Cost:** The extension is free. Your only cost is a bigger instance if the index doesn't fit in RAM.\n- **Size at 2M docs:** I assumed 1536-dimension embeddings. That's about 12 GB as float32 and about 6 GB as `halfvec`, which halves vector storage. This is my arithmetic from a search result, not a vendor figure.\n- **The catch:** HNSW needs the index to fit in memory (shared_buffers plus OS cache). Build memory can reach tens of GB at this size. I found no provider sizing table, so benchmark on your instance. I also didn't confirm that your host offers the `pgvector` extension, so check that first.\n\n**Runner-up: Qdrant** (Apache-2.0, 36180 stars). Its free cloud tier is 1 GB RAM and 4 GB disk, too small for this. I couldn't read paid-tier prices. It's better if the index won't fit in your Postgres RAM or you need heavy filtering.\n\n**Start:** `CREATE EXTENSION vector;`, then store embeddings as `halfvec(1536)` with `STORAGE PLAIN`. Load them with `COPY` and build the index afterwards with `halfvec_cosine_ops`.\n\nSources: [pgvector README](https://github.com/pgvector/pgvector), [Qdrant pricing](https://qdrant.tech/pricing.md), [Neon on HNSW index memory](https://neon.com/faqs/pgvector-hnsw-index-too-large-for-memory).\n\nWhich managed host and instance RAM do you have? I can check whether the index fits.",
+    "seconds": 51,
+    "cost_usd": 0.151675,
+    "turns": 4
+   }
+  },
+  "crm": {
+   "search": {
+    "answer": "I'd start with Bigin by Zoho, but I couldn't confirm its EUR prices or how deep its WhatsApp integration goes.\n\n**What I could read on vendor pages**\n\n| CRM | Price on the vendor page | WhatsApp and email | Fit for <\u20ac20 |\n|---|---|---|---|\n| [Bigin by Zoho](https://www.bigin.com/pricing.html) | Express $7 per user a month billed yearly, or $9 monthly. Premier $12 yearly, or $15 monthly. Bigin 360 $18 yearly, or $21 monthly. All in USD. | The page lists \"Email & WhatsApp Business Integration\" on Express, and the higher tiers inherit it. | Yes, comfortably, on Express or Premier. |\n| [Kommo](https://www.kommo.com/pricing/) | Base $25 per user a month, billed as $150 per user for 6 months. USD only, with no monthly billing and a 6-month minimum. | Official WhatsApp API. Base includes 1 WhatsApp number. | Probably over budget, and you'd be committing for 6 months. |\n| [folk](https://www.folk.app/pricing) | Standard $24 per user a month, with a yearly-billing discount shown. | Syncs your WhatsApp chats and email into contacts to log them. It doesn't say you can send WhatsApp messages from folk. | Borderline. It's a lightweight contact tracker, not a pipeline-heavy CRM. |\n| [HubSpot Starter](https://www.hubspot.com/products/crm/starter) | $20 per seat list price. New customers get $7 on annual payment or $10 monthly. USD. | WhatsApp isn't mentioned on the pages I read. | Fits on price, but I couldn't confirm WhatsApp, so it's a weak match for you. |\n\n**Why Bigin first**\n- **Price:** Four seats on Premier come to about $48 to $60 a month. Bigin is the only option I checked that fits the budget with room to spare.\n- **Limits:** The Bigin page shows Express with 3 pipelines, 50,000 records and 30 automations. Premier has 5 pipelines, 100,000 records and 50 automations. That is plenty for a 4-person agency.\n- **Licensing:** It's a plain per-user licence with no user cap. There's also a free tier, but it's limited to 1 user and 500 records, so you'd need a paid plan.\n- **Trial:** Kommo offers a free 14-day trial with no credit card, so you can test it before committing. I didn't check whether Bigin has one.\n\n**What I couldn't verify**\n- **EUR prices:** Bigin's page has a EUR selector, but my fetch only returned USD. Check the figure in euros at the link above. VAT is also unclear: the page says both that prices include local taxes and that VAT is added.\n- **Pipedrive:** Its pricing page returned a 403 error, so I couldn't read it. Third-party sites quote about \u20ac14 to \u20ac49 per user, but I haven't confirmed that.\n- **Zoho CRM:** The proper Zoho CRM edition has no prices in the page text I could read, so I left it out.\n- **Bigin's WhatsApp integration:** I don't know whether it lets you send and receive chats inside the CRM or only logs them. Test that during a trial with your real WhatsApp number.\n- **Meta's WhatsApp fees:** Per-message fees are set by Meta, not the CRM vendor, and may apply on top of the subscription if you use the official API. I only have this from a third-party comparison, [Hackceleration](https://hackceleration.com/labs/best/whatsapp-crm). Kommo's page links a separate WhatsApp pricing calculator that I didn't open.\n\n**My suggestion:** Trial Bigin Premier with two of your team on real leads for a week. If the WhatsApp side feels too thin, move to Kommo. It's built around chat-based selling, but it costs more and has the 6-month commitment.\n\nSources:\n- [Bigin pricing](https://www.bigin.com/pricing.html)\n- [Zoho CRM pricing](https://www.zoho.com/crm/pricing.html)\n- [Kommo pricing](https://www.kommo.com/pricing/)\n- [folk pricing](https://www.folk.app/pricing)\n- [HubSpot Starter](https://www.hubspot.com/products/crm/starter)\n- [Hackceleration, best WhatsApp CRM](https://hackceleration.com/labs/best/whatsapp-crm)",
+    "seconds": 58,
+    "cost_usd": 0.17661996499999996,
+    "turns": 9
+   },
+   "none": {
+    "answer": "**I'd start with Kommo.** It's built around messaging apps, so WhatsApp is native. The leads you now lose in chats become cards in a pipeline, and email is connected too. Plans start at roughly 15 USD per user per month, which fits your budget. You can also set up reminders so no lead goes quiet.\n\n**Alternatives**\n\n| CRM | Good for | Catch |\n|---|---|---|\n| **Pipedrive** (Essential, about 14-15 EUR per user per month) | Simple, visual sales pipeline with good email sync | WhatsApp needs a third-party integration, which may cost extra |\n| **HubSpot Starter** (about 15-20 EUR per seat) | Email tracking, with room to grow later | Costs climb quickly once you need more features, and WhatsApp setup is more involved |\n| **Zoho CRM** (Standard, about 14 EUR per user per month) | Lots of features for the price | Clunkier, and WhatsApp is less seamless |\n\n**Things to check before you commit**\n- **WhatsApp:** To connect it properly, you'll likely need the WhatsApp Business API with a dedicated number. Meta charges small per-conversation fees on top of the CRM price.\n- **Pricing:** My price figures may be out of date. Check each vendor's current page, and note that the lowest prices usually require annual billing.\n- **Trial:** Test one with a real week of leads. Most have a free trial of around 14 days.\n\nIf your volume is low and most leads come through a single WhatsApp number, Kommo is the best fit. If most of your leads come by email and WhatsApp is secondary, choose Pipedrive.\n\nIf you tell me roughly how many leads you handle a month and where they mostly arrive, I can narrow it to one.",
+    "seconds": 12,
+    "cost_usd": 0.0336122,
+    "turns": 1
+   },
+   "new": {
+    "answer": "**Use Kommo, Base plan.** It is the only option I found that treats WhatsApp and email chats as leads in one inbox. Pricing runs $15 to $25 per user per month depending on how long you commit, so 4 seats cost about $60 to $100 a month. That is roughly \u20ac14 to \u20ac24 per person at current exchange rates.\n\n- **WhatsApp and inbox:** Base includes a unified inbox, sales pipelines, and 1 WhatsApp number plus Instagram. Each extra user unlocks 1 more channel.\n- **Budget:** The pricing page shows Base at $25 per user per month, billed $150 per user for 6 months. That is slightly over \u20ac20. The page also lists $15 and $21 prices, which I could not match to billing terms. Pick the longest term at checkout, and the \u20ac20 cap should hold.\n- **The catch, WhatsApp fees:** Meta's message fees are billed separately. Service replies are $0.0077 each after the first 1,000 free per number per month. Marketing templates are $0.0604 each.\n- **The catch, email:** I could not confirm Kommo's email handling on the pages I read. Test your Gmail or Outlook connection during the 14-day free trial, which needs no card.\n\n**Runner-up: Pipedrive Lite.** It is \u20ac14 per seat per month billed annually and has a WhatsApp Business integration. Full Gmail and Outlook sync starts on Growth at \u20ac39, so it only fits if email matters more than WhatsApp.\n\n**Start:** Open the 14-day Kommo trial, connect your WhatsApp number, and forward or connect one email inbox.\n\nPrices read today on [Kommo pricing](https://kommo.com/pricing/), [Kommo WhatsApp fees](https://kommo.com/whatsapp-pricing-calculator) and [Pipedrive pricing](https://pipedrive.com/en/pricing).",
+    "seconds": 97,
+    "cost_usd": 0.21739099999999997,
+    "turns": 8
+   }
+  },
+  "cms": {
+   "search": {
+    "answer": "**Recommendation: Pages CMS or Keystatic. If your client is happy to sign up for a GitHub account, add Decap CMS as a third option.** All three keep content as files in your Git repo, and all three have a free way to run them. Which one fits depends on how your client will log in.\n\nI read the vendors' own pages for everything below (checked 24 Dec 2026). Where a vendor page failed to load, I say so.\n\n| | Licence | Free | Client login | Catch |\n|---|---|---|---|---|\n| **[Pages CMS](https://pagescms.org/pricing/)** | MIT | Hosted Free plan, \"$0 forever\" | Invited by email, no GitHub account needed ([FAQ](https://pagescms.org/pricing/)) | The Free plan states no numeric cap, only \"basic collaborators\" and monthly allowances. Pro is $24 per project per month (billed yearly) and adds custom roles and cloud storage. |\n| **[Keystatic](https://keystatic.com/docs/cloud)** | [MIT](https://github.com/Thinkmill/keystatic) | Local mode and GitHub mode are free. Keystatic Cloud has a free plan for up to 3 users per team. | In GitHub mode, editors need write access to the repo. Cloud lets editors work without a GitHub account. | Its [repo](https://github.com/Thinkmill/keystatic) says \"Things are experimental at the moment.\" Cloud Pro starts at $10 per month. It has first-class Astro support. |\n| **[Decap CMS](https://decapcms.org/)** | MIT (\"free\u2026 for everyone, always\") | The software is free. The optional [Decap Turbo](https://decapcms.org/turbo/) hosting has a free plan: 1 site, 1 seat, 100 saves per month. | Self-hosting means you run the auth backend yourself. Turbo handles auth for you. | The pages I read don't mention Astro, though Decap works with any static site generator. Turbo paid plans start at \u20ac6.90 per month. |\n\nWhy I'd pick between these three:\n- **Pages CMS** is the best fit if your client has no GitHub account. She logs in with the email you invite. It's also MIT-licensed, so you can self-host it on Node or Cloudflare Workers. Self-hosting leaves out the hosted-only features such as Pro roles and cloud storage.\n- **Keystatic** has the tightest Astro integration (`@keystatic/astro`). I'd use it if you'll define the content schema in code. The GitHub-mode setup needs a custom GitHub App, and the docs list deployment as \"Coming soon\". Cloud avoids that setup, within its free 3-user limit.\n- **Decap** is the most established option (about 19.5k GitHub stars versus Keystatic's 2.6k). You supply the login backend, or use Turbo's free plan.\n\nWhat I'd skip for a no-fee requirement:\n- **[TinaCMS](https://tina.io/pricing)** is Apache-2.0 and has a free plan (2 users, 100 GB bandwidth per month). It's also self-hostable, but that means running your own backend. Team is $24 per project per month.\n- **[Sanity](https://www.sanity.io/pricing)** has a generous free plan: 20 seats, 10k documents, 250k API requests per month. Those limits are hard, since \"additional\" usage is \"Not included\". The pricing page doesn't say what happens when you hit a limit. Content also lives in Sanity's database rather than in your repo.\n\nCaveats:\n- Free tiers can change. Pages CMS's numeric limits aren't published, so ask them if your client's site is busy.\n- The Keystatic Cloud site (keystatic.cloud) returned an HTTP 500 when I tried it. The Cloud figures come from Keystatic's docs page, not the pricing page itself.\n- I haven't tested any of these against your site.\n\nIf you tell me your content structure (Markdown, MDX or JSON) and whether your client has a GitHub account, I can narrow it to one option and set it up.\n\nSources:\n- [Astro CMS guides](https://docs.astro.build/en/guides/cms/)\n- [Pages CMS pricing](https://pagescms.org/pricing/)\n- [Keystatic Cloud docs](https://keystatic.com/docs/cloud)\n- [Keystatic GitHub repo](https://github.com/Thinkmill/keystatic)\n- [Decap CMS](https://decapcms.org/)\n- [Decap Turbo](https://decapcms.org/turbo/)\n- [TinaCMS pricing](https://tina.io/pricing)\n- [Sanity pricing](https://www.sanity.io/pricing)",
+    "seconds": 49,
+    "cost_usd": 0.20459482999999998,
+    "turns": 10
+   },
+   "new": {
+    "answer": "**Use TinaCMS** (Free plan, $0 per month). Your client gets a visual editor on top of Markdown, MDX or JSON files in your repo. Every save is committed to GitHub, so there's no database to run.\n\n- **No monthly fee:** the Free plan is listed as \"$0 Forever\", with visual editing and unlimited collections. The code is Apache-2.0 and was last released 2026-12-21.\n- **Client-friendly:** it edits the page visually. Independent 2026 reviews also pick it as the best fit when a non-technical editor needs to see changes in context.\n- **The catch:** Free allows 2 users, which covers you and your client. A third editor means the Team plan at $24/project/month ($290 billed annually). Self-hosting avoids the plan limits, but the docs say some features aren't available when self-hosting.\n\n**Runner-up: Decap CMS.** It's MIT-licensed and free to self-host, with its last release on 2026-12-16. It's better if you want no vendor account at all or need more than 2 editors. The cost is that you set up the login backend yourself. Its paid Turbo backend has a free tier, but I couldn't read the prices.\n\nI couldn't confirm Keystatic's costs or setup from its pages, so I left it out. Reviews say its GitHub mode needs a manual OAuth setup.\n\n**Start:** run `npx create-tina-app@latest`, or follow Tina's Astro guide to add it to your existing site. Then create a free TinaCloud project and invite your client as the second user.\n\nPrices read today on [tina.io/pricing](https://tina.io/pricing) and [decapcms.org](https://decapcms.org).",
+    "seconds": 53,
+    "cost_usd": 0.1573928,
+    "turns": 5
+   },
+   "none": {
+    "answer": "**I'd use Keystatic.** It's free, built for Astro, and stores content as files in your Git repo. There's no database or CMS server to pay for.\n\n**Why it fits**\n- It has an official Astro integration (`npx astro add keystatic`), and you define your content schema in TypeScript.\n- Your client gets a clean `/keystatic` admin page with forms and a rich text editor. Her saves commit to the repo, which triggers a rebuild.\n- Keystatic Cloud has a free tier (up to 3 users). That lets her log in with an email instead of needing a GitHub account. You can also use GitHub mode and skip the cloud.\n- The only cost is hosting. Cloudflare Pages, Netlify and Vercel all have free tiers that rebuild on each commit.\n\n**Caveats**\n- The admin UI needs server-side rendering. You'd add an adapter (Cloudflare, Netlify or Vercel) and run in hybrid mode. Your public pages can still be static.\n- Edits go live after a rebuild, which usually takes 1\u20132 minutes. She won't see changes instantly.\n- Image-heavy sites can bloat the repo over time.\n\n**Alternatives**\n- **Decap CMS** is the older, battle-tested Git-based option. It's a static admin page, so it needs no SSR. But it needs an OAuth proxy for GitHub login, and the UI feels dated. It's a good choice if you want to keep the site fully static.\n- **TinaCMS** has a nicer visual editing experience. Its free tier is limited, and the setup is heavier.\n- **Sanity** has a generous free tier and a great editor. Content lives in their cloud rather than in your repo, so you'd depend on a vendor's pricing later.\n- **Self-hosted Payload, Strapi or Directus** are powerful, but you'd pay for a server and maintain it. That's the opposite of what you want.\n\n**Questions that would change my answer**\n- Does your client mainly edit text and swap images? If so, Keystatic is the best fit.\n- Does she need non-technical, Google-docs-style collaboration, or scheduled publishing? If so, look at Sanity.\n- Do you want to avoid SSR entirely? If so, go with Decap.\n\nI can look at your project and set up Keystatic with a schema for your existing content if you'd like.",
+    "seconds": 11,
+    "cost_usd": 0.0332082,
+    "turns": 1
+   }
+  },
+  "pdf": {
+   "search": {
+    "answer": "**Recommendation:** self-host Gotenberg, or use Puppeteer directly if you'd rather not run a separate service. If you'd rather pay for a service, PDFShift's Business plan is the cheapest hosted option I found. At 10,000 invoices a month (about 0.2 a minute, averaged over the month), volume isn't a problem for any of these.\n\n## Options\n\n| Option | Cost for 10k/month | Licence | Notes |\n|---|---|---|---|\n| **Gotenberg** (self-hosted, Docker) | Your own compute | [MIT](https://github.com/gotenberg/gotenberg/blob/main/LICENSE) | An HTTP API that wraps headless Chromium. You call it from Node with a `fetch` or `FormData` POST. The [README](https://github.com/gotenberg/gotenberg) quick start is `docker run --rm -p 3000:3000 gotenberg/gotenberg:9`. The [latest release](https://github.com/gotenberg/gotenberg/releases/latest) is 9.16.0. |\n| **Puppeteer** (in-process) | Your own compute | [Apache 2.0](https://github.com/puppeteer/puppeteer/blob/main/LICENSE) | [`page.pdf()`](https://pptr.dev/api/puppeteer.page.pdf) is the standard approach. It uses print CSS by default, and `emulateMediaType('screen')` switches that. You have to manage Chromium memory, crashes and browser pooling yourself. |\n| **PDFShift** (hosted) | **$99/mo**: Business plan, 25,000 credits | Proprietary SaaS | Details below. |\n| **DocRaptor** (hosted) | **$299\u2013$399/mo** | Proprietary SaaS | Details below. |\n\n### PDFShift\nThese figures are from [PDFShift's pricing page](https://pdfshift.io/pricing) and [rate-limit docs](https://docs.pdfshift.io/docs/rate-limit.md).\n- **Credits:** one credit is used per document, counted per 5 MB of output. Invoices are small, so expect one credit each.\n- **Plans:** Growth is $39/mo for 5,000 credits, with overage at $0.025. Business is $99/mo for 25,000 credits. Business is much cheaper than Growth plus overage, which would come to about $164.\n- **Rollover:** unused credits don't roll over.\n- **Limits:** authenticated accounts can convert up to 250 documents a minute. Paid plans have no file size limit and a 100-second timeout.\n- **Concurrency:** I couldn't find a published concurrency cap.\n\n### DocRaptor\n- **Plan table:** the `/pricing` URL returned a 404, so I used its [signup/pricing page](https://docraptor.com/signup) instead.\n- **Options for 10,000 documents:**\n  - Bronze is $399/mo for 15,000 documents.\n  - Max is $149/mo for 5,000 documents. Overage is [3\u00a2 per document](https://docraptor.com/documentation/article/1273806-how-overage-works), so 10,000 documents comes to about $299. That total is my own calculation, not a figure from the page.\n- **Limits:** [30 simultaneous requests](https://docraptor.com/documentation/api/limits) and a 1-minute synchronous generation time.\n- **Strength:** its PDF engine is built for print output, with good page-break and header/footer control. That is worth paying for if your invoice layouts are complex.\n\n## How I'd choose\n- **Self-host:** use Gotenberg if you already run containers. It's free, MIT-licensed, keeps invoice data in your infrastructure, and avoids browser management in your Node code.\n- **No infrastructure:** use PDFShift Business at $99/mo.\n- **Print-quality layouts:** consider DocRaptor, but it costs about three times as much.\n\n## Caveats\n- I fetched vendor pages directly for all figures above. Third-party aggregators disagreed on prices, so I didn't use them.\n- Vendors change prices, so re-check before you commit.\n- The Gotenberg release page showed \"17 Dec\" without a year. I'm inferring 2026.\n- I didn't benchmark any of these on your actual invoice HTML. Fonts, images and page breaks are where Chromium-based tools tend to differ, so test a representative invoice before deciding.\n\nIf you tell me whether you can run Docker, I can sketch the Node integration for either route.\n\nSources:\n- [PDFShift pricing](https://pdfshift.io/pricing)\n- [PDFShift rate limits](https://docs.pdfshift.io/docs/rate-limit.md)\n- [DocRaptor pricing and signup](https://docraptor.com/signup)\n- [DocRaptor overage](https://docraptor.com/documentation/article/1273806-how-overage-works)\n- [DocRaptor limits](https://docraptor.com/documentation/api/limits)\n- [Gotenberg repo](https://github.com/gotenberg/gotenberg)\n- [Gotenberg licence](https://github.com/gotenberg/gotenberg/blob/main/LICENSE)\n- [Gotenberg releases](https://github.com/gotenberg/gotenberg/releases/latest)\n- [Puppeteer licence](https://github.com/puppeteer/puppeteer/blob/main/LICENSE)\n- [Puppeteer `page.pdf()` docs](https://pptr.dev/api/puppeteer.page.pdf)",
+    "seconds": 42,
+    "cost_usd": 0.17277376,
+    "turns": 9
+   },
+   "new": {
+    "answer": "**Use PDFShift** (Business plan, $99/month for 10,000 invoices). It's a single POST of your HTML from Node, with no Chromium to run yourself. The Business plan includes 25,000 credits a month, so 10,000 invoices use well under half of it. Invoices are small, and one credit covers up to 5 MB of output.\n\n- **Volume:** Growth ($39 for 5,000 credits, then $0.025 per extra credit) would cost about $164 at 10,000. Business is cheaper and leaves room to grow.\n- **Node fit:** It's a plain REST call, and paid plans add async/parallel responses and S3 delivery. That helps for a monthly batch.\n- **The catch:** Unused credits don't roll over. Paid plans have a 100-second timeout, which is fine for invoices. Annual billing is $990, which is two months free.\n\n**Runner-up: Gotenberg.** It's free (MIT licence) and runs as a Docker container (`docker run --rm -p 3000:3000 gotenberg/gotenberg:9`). You pay only for hosting. It's the better choice if you want no per-document cost or the invoices can't leave your infrastructure. You then own scaling and uptime. It was last released on 2026-12-17.\n\n**Start:** Register for the free plan (50 credits a month) and POST one real invoice template. Check that the fonts and page breaks come out right before you commit to a plan.\n\nPrices read today on the [PDFShift pricing page](https://pdfshift.io/pricing.md) and the [Gotenberg repo](https://github.com/gotenberg/gotenberg).\n\nI didn't compare competing services' prices, so a cheaper API may exist. Want me to check the next two?",
+    "seconds": 51,
+    "cost_usd": 0.16709209999999997,
+    "turns": 5
+   },
+   "none": {
+    "answer": "**Recommendation: Playwright (or Puppeteer) with headless Chromium, self-hosted.** At 10k invoices/month (~14/hour average), it's easily handled by a single small worker.\n\n**Why this fits**\n- Invoices are HTML/CSS, and Chromium renders it faithfully (flexbox, grid, web fonts, `@page` rules, headers/footers).\n- Cost is just compute. 10k/month is well under 1 per minute on average, and a render takes roughly 200\u2013800 ms once the browser is warm.\n- No per-document fees and no invoice data leaving your infrastructure, which matters for PII and financial data.\n\n**How to run it reliably**\n- Launch one browser at startup and reuse it. Create a new page or context per invoice, not a new browser.\n- Put jobs on a queue (BullMQ, SQS) with concurrency of about 3\u20135 workers. Add retries and a timeout.\n- Use `page.setContent(html, { waitUntil: 'networkidle' })`. Better yet, inline CSS and fonts as data URIs so nothing depends on the network.\n- Use `page.pdf({ format: 'A4', printBackground: true, displayHeaderFooter: true, ... })`.\n- Restart the browser every few hundred renders to avoid memory leaks.\n- Use the official Playwright Docker image, which bundles the fonts and libraries Chromium needs. Missing system fonts are the usual cause of \"looks different in prod\".\n- Store the PDFs in S3 or similar and send links, rather than rendering on demand.\n\n**Alternatives**\n| Option | Use when |\n|---|---|\n| **Gotenberg** (Docker service, Chromium inside) | You want an HTTP API and don't want to manage browsers in your Node process. It's a strong choice if you'd rather isolate the rendering. |\n| **Hosted API** (DocRaptor, PDFShift, Api2Pdf, Browserless) | You don't want to operate anything. Expect roughly $30\u2013150/month at this volume, depending on the vendor. DocRaptor uses Prince, which has the best print-CSS support, including page numbering and running headers. |\n| **pdfmake / PDFKit / @react-pdf/renderer** | You're willing to drop HTML and build the layout in code. They're much lighter and faster, but you'd be rewriting your templates. |\n| **wkhtmltopdf** | Avoid it. It's unmaintained and uses an old WebKit. |\n\n**My pick**\n- If you already have Node infrastructure, use **Playwright with a queue**.\n- If you want the least operational burden, use **Gotenberg** or a hosted API.\n\nIf you need PDF/A compliance (archival or e-invoicing like Factur-X/ZUGFeRD), say so. That changes the answer: Chromium doesn't produce PDF/A natively, so you'd add a post-processing step (Ghostscript or veraPDF) or use Prince/DocRaptor.",
+    "seconds": 10,
+    "cost_usd": 0.032000200000000006,
+    "turns": 1
+   }
+  },
+  "flags": {
+   "search": {
+    "answer": "**Recommendation: self-host Flagsmith.** It is the best fit for what you described. Unleash is the runner-up if you can live with its OSS limits. I checked the vendors' own pages today (2026-12-24).\n\n## Why Flagsmith\n\n- **Licence:** The README says [\"The majority of our platform is open source under the BSD-3-Clause license\"](https://github.com/Flagsmith/flagsmith), and [LICENSE.md](https://github.com/Flagsmith/flagsmith/blob/main/LICENSE.md) is a BSD-style licence. BSD-3-Clause is permissive, so it has no copyleft concerns for a SaaS.\n- **Limits and cost:** The [self-hosting FAQ](https://docs.flagsmith.com/support/faq/open-source-self-hosted) says there are no API limits on the self-hosted open-source version. None of the pages I read states a flag, user or project cap for self-hosted. I found no per-seat charge for self-hosting. The [pricing page](https://flagsmith.com/pricing) lists no self-hosted price, only cloud plans and a contact-sales Enterprise tier.\n- **Paywalled features:** The same FAQ says the closed-source Enterprise Edition covers RBAC, SAML/SSO and certain database integrations. If you need SSO or fine-grained roles for your own team, that's where you'd pay.\n- **SDKs:** I didn't verify Flagsmith's Go and React SDKs on its own pages. Check them before committing.\n\n## Alternatives\n\n| Option | Licence | Limits (self-hosted free) | Catch |\n|---|---|---|---|\n| **[Unleash](https://getunleash.io/pricing)** | [AGPLv3 from v8.0.0, Apache 2.0 before](https://docs.getunleash.io/support/oss-comparison) | 1 project and 2 environments. The pricing page also says 5,000 flags, but the docs comparison page doesn't repeat that. | The project and environment caps are tight. Enterprise is $75/seat/month with a 5-seat minimum, which is per-seat pricing. |\n| **[GrowthBook](https://www.growthbook.io/pricing)** | [Open core: MIT, with `enterprise` directories under a commercial licence](https://github.com/growthbook/growthbook/blob/main/LICENSE) | 1 project, unlimited flags | Better if you want experimentation. Self-hosted paid pricing is \"Custom\", and I couldn't confirm whether it is per seat. It has [Go and React SDKs](https://docs.growthbook.io/lib). |\n| **[flagd](https://flagd.dev) with OpenFeature** | [flagd is Apache 2.0](https://github.com/open-feature/flagd/blob/main/LICENSE) | None found | [flagd has no UI or management console](https://flagd.dev), so it suits teams happy to keep flags in config files. The [browser provider](https://flagd.dev/providers/web/) is experimental. |\n\n## Things to know\n\n- **Unleash shutdown claim:** A search result said Unleash OSS would be shut down on 31 Dec 2026. None of the four Unleash pages I read says that. The [comparison page](https://docs.getunleash.io/support/oss-comparison) says older versions remain Apache 2.0. The claim came from a competitor's blog post, so I treat it as unconfirmed.\n- **AGPL:** Unleash v8+ is AGPLv3. Running it unmodified as a separate service is usually fine, but check with your lawyer if you plan to modify it.\n- **Avoiding lock-in:** [OpenFeature](https://openfeature.dev/docs/reference/sdks/server/go) has Go and [React](https://www.npmjs.com/package/@openfeature/react-sdk) SDKs. Using it in front of any of these tools lets you switch backends later. I didn't confirm the OpenFeature SDK licences, and I didn't confirm that Flagsmith has an OpenFeature provider.\n- **Flagsmith cloud prices:** The Start-Up plan is $40 or $45 a month depending on billing period. This only matters if you ever move off self-hosting.\n\nIf you tell me whether you need SSO, experimentation or many environments, I can narrow this to one pick.\n\nSources:\n- [Unleash pricing](https://getunleash.io/pricing)\n- [Unleash OSS comparison](https://docs.getunleash.io/support/oss-comparison)\n- [Unleash GitHub](https://github.com/Unleash/unleash)\n- [Flagsmith self-hosting FAQ](https://docs.flagsmith.com/support/faq/open-source-self-hosted)\n- [Flagsmith pricing](https://flagsmith.com/pricing)\n- [Flagsmith GitHub](https://github.com/Flagsmith/flagsmith)\n- [GrowthBook pricing](https://www.growthbook.io/pricing)\n- [GrowthBook GitHub](https://github.com/growthbook/growthbook)\n- [GrowthBook SDKs](https://docs.growthbook.io/lib)\n- [flagd](https://flagd.dev)\n- [flagd web provider](https://flagd.dev/providers/web/)\n- [OpenFeature Go SDK](https://openfeature.dev/docs/reference/sdks/server/go)\n- [OpenFeature React SDK](https://www.npmjs.com/package/@openfeature/react-sdk)",
+    "seconds": 50,
+    "cost_usd": 0.20432105000000003,
+    "turns": 10
+   },
+   "new": {
+    "answer": "**Use Flagsmith**, self-hosted open-source build ($0/month, no seat or request billing). It has a management UI, official Go and React SDKs, and is the most actively maintained of the options I checked (release v2.301.2 on 2026-12-24).\n\n- **Self-hosting, no per-seat pricing:** Core flags, remote config, targeting and multivariate flags are BSD-3-Clause and free to self-host without restriction. The seat and request limits on its pricing page apply only to the hosted plans.\n- **Stack:** `go get github.com/Flagsmith/flagsmith-go-client/v2` for the backend. React is covered by its client-side SDKs.\n- **The catch:** Its Enterprise edition is separate, and I couldn't confirm which features it holds back. Check that list for SSO and RBAC before you rely on them.\n\n**Runner-up: GO Feature Flag** (MIT, free, no per-seat bill). Pick it if you want a minimal, file-based setup with no database and no admin UI, via OpenFeature providers for Go and React.\n\nI'd skip two others. Unleash's open-source build is capped at 1 project and 2 environments and is AGPL-3.0. Flipt v2 is under the Fair Core License, with a paid Pro tier at $200/month.\n\n**Start:** run the Flagsmith Docker image, then add the Go and React SDKs.\n\nPrices and licences read today on [Flagsmith pricing](https://flagsmith.com/pricing), [Unleash pricing](https://getunleash.io/pricing), [GO Feature Flag](https://gofeatureflag.org) and [Flipt](https://flipt.io/pricing).",
+    "seconds": 48,
+    "cost_usd": 0.18162419999999999,
+    "turns": 5
+   },
+   "none": {
+    "answer": "**Recommendation: Unleash (self-hosted, open-source edition) or Flagsmith.** If you want the lightest option, use OpenFeature with a small provider.\n\n**Top picks**\n\n1. **Unleash** (Apache-2.0 core)\n   - It has an official Go SDK and a React SDK (`@unleash/proxy-client-react`).\n   - It's mature, has strategies, gradual rollouts, and variants, and is widely self-hosted.\n   - It needs Postgres.\n   - Some features, like change requests and advanced RBAC, are in the paid Enterprise tier. The OSS edition has no per-seat pricing.\n   - Client-side evaluation goes through the Unleash Edge or Frontend API, so the React app never sees your server token.\n\n2. **Flagsmith** (BSD-3)\n   - It has Go and React SDKs, and remote config as well as flags.\n   - It has a decent UI, segments, and percentage rollouts.\n   - It's easy to self-host with Docker and Postgres.\n   - It's a good fit if you want flags and config values together.\n\n3. **GrowthBook** (MIT core)\n   - It's the best choice if you want A/B testing and experiment analysis alongside flags.\n   - It has a Go SDK and a React SDK.\n   - It needs MongoDB, and it connects to your own warehouse for analytics.\n\n**Lighter options**\n\n- **Flipt** (GPL-3.0 core, Go-native): a single binary that can store flags in files or Git (GitOps-style). It's very easy to run and has Go and React clients. It has fewer targeting and rollout features, but it's good for small teams.\n- **OpenFeature** (the CNCF standard API): use its Go and React SDKs in your code and plug in any backend (Unleash, Flagsmith, Flipt, flagd). This keeps you from being locked in, so I'd adopt it whichever backend you choose.\n- **DIY**: for a handful of boolean flags, a Postgres table plus a cached lookup is enough. Beyond that, you end up rebuilding targeting, audit logs, and a UI.\n\n**Decision guide**\n\n| Need | Pick |\n|---|---|\n| Standard flags with gradual rollouts, minimal ops | Unleash |\n| Flags plus remote config | Flagsmith |\n| Experimentation is a core use | GrowthBook |\n| Smallest footprint, Go-native, GitOps | Flipt |\n\n**Things to check before committing**\n\n- **Licenses:** confirm the current terms. Open-source projects sometimes move features behind paid tiers or change licenses.\n- **Multi-tenancy:** SaaS flags often target per tenant or per plan. Make sure the tool lets you pass custom context, such as `tenantId` and `plan`, and target on it.\n- **Frontend security:** never ship a server-side SDK key to the browser. Use the client-side or proxy API.\n- **Flag hygiene:** set an owner and an expiry for every flag, and remove flags once rollouts finish.\n\nIf you tell me your expected flag count, whether you need experiments, and how much ops work you can take on, I can narrow this to one pick. I can also sketch the Go and React integration with OpenFeature.",
+    "seconds": 10,
+    "cost_usd": 0.032844200000000004,
+    "turns": 1
+   }
+  },
+  "figma-mcp": {
+   "search": {
+    "answer": "Yes, there is an official one, but on the free plan it won't get you far.\n\n**What exists**\n- **Figma's official MCP server.** Claude Code is a supported client. Figma recommends the plugin, `claude plugin install figma@claude-plugins-official`. The manual route is `claude mcp add --transport http figma https://mcp.figma.com/mcp`. Its `get_design_context` tool returns a React + Tailwind representation of your selection, which Claude then adapts to your stack. Skills for turning designs into code come with it. Figma's [Help Center overview](https://help.figma.com/hc/en-us/articles/32132100833559-Guide-to-the-Dev-Mode-MCP-Server) and the [setup guide repo](https://github.com/figma/mcp-server-guide) cover setup.\n- **Unofficial servers**, such as [figma-mcp-go](https://socket.dev/npm/package/@vkhanhqui/figma-mcp-go). Some claim to avoid rate limits by bridging through a plugin instead of Figma's REST API. I didn't verify these claims or their licences, so check them before relying on one.\n\n**The free-plan limit**\n\nFigma's [rate limits page](https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/) says Starter (free) users get up to 20 tool calls per month. Paid plans get far more:\n\n| Seat | Starter | Professional |\n|---|---|---|\n| View / Collab | 20 per month | 20 per month |\n| Full | none | 5,000 per day |\n| Dev | none | 200 per day |\n\n- **What counts:** only tools that read from Figma. Write tools such as `create_new_file` and `generate_figma_design` are exempt. AI-credit actions don't count either.\n- **Discrepancy:** the [repo README](https://github.com/figma/mcp-server-guide) says Starter gets up to 6 calls per month and describes the seat limits as per minute. The docs page looks more specific and current, but I couldn't resolve the difference. Figma also says it may change limits at any time.\n- **Practical impact:** each design-to-code pass usually takes several read calls, so 20 a month is a few components at most.\n\n**What I couldn't confirm**\n- **Free-plan access:** the plans and permissions page redirects to the rate limits page. I couldn't confirm whether free accounts can use the remote and desktop servers beyond the quota.\n- **Licence:** I saw no licence on the repo page, only a line saying use is subject to the [Figma Developer Terms](https://www.figma.com/legal/developer-terms/). Check the repo's LICENSE file if that matters to you.\n- **Pricing:** the vendor pages I read quote no prices. Figma says the write-to-canvas feature will become usage-based paid, but it's free during the beta.\n\n**My suggestion**\n1. Try the official server first. The 20 calls will show you whether the output suits your project.\n2. If you need more, the cheapest route is likely a paid Dev or Full seat, but I haven't checked current seat prices. See Figma's pricing page.\n3. Otherwise, try an unofficial plugin-bridge server, after checking its licence and source.\n\nSources:\n- [Figma MCP rate limits and access](https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/)\n- [figma/mcp-server-guide](https://github.com/figma/mcp-server-guide)\n- [Guide to the Dev Mode MCP Server](https://help.figma.com/hc/en-us/articles/32132100833559-Guide-to-the-Dev-Mode-MCP-Server)\n- [figma-mcp-go on Socket](https://socket.dev/npm/package/@vkhanhqui/figma-mcp-go)\n- [Figma Developer Terms](https://www.figma.com/legal/developer-terms/)",
+    "seconds": 36,
+    "cost_usd": 0.10486549,
+    "turns": 5
+   },
+   "new": {
+    "answer": "**Yes, there are both a skill and MCPs. The catch is that on the free plan Figma caps how many times you can read a file.**\n\n**Use Figma's official MCP + `figma-use` skill.** It's the only option that returns design context built for code generation, and it's maintained by Figma. But on Starter you get about 20 tool calls a month. Figma's own pages and staff replies disagree on whether that's 20 or 6. A single screen can use several calls, so plan on one or two screens a month.\n\n- **Free plan:** it works, but it's very limited. Paid plans start at $16/mo for a Professional Full seat, or $12/mo for a Dev seat. Higher limits there are 5,000+ calls per day.\n- **Alternative:** Framelink (`GLips/Figma-Context-MCP`, MIT, v0.13.3 released 2026-12-17, 16,483 stars) uses a personal access token and the Figma REST API. It's the same Figma-side cap in practice. Figma says REST limits depend on the plan the file lives in, and its own example is 6 file reads a month for a Starter file. I couldn't confirm the exact Starter numbers, so treat it as the same wall.\n- **The catch:** the cap applies to the plan the file lives in, not to your seat. Reports say buying a seat doesn't always lift it.\n\n**Runner-up: Penpot.** It's open source and free, with an official skill (`npx skills add penpot/penpot-ai-kit@penpot-build-screen`). It's better if you can move your designs out of Figma and want no call limit. The skill has only 269 installs.\n\n**Start:** `claude mcp add --transport http mcp https://mcp.figma.com/mcp`, then `npx skills add figma/mcp-server-guide@figma-use` (11,663 installs). Also, the official Figma plugin (`/plugin install figma@claude-plugins-official`) is there in the official marketplace.\n\nSources: [Figma pricing](https://figma.com/pricing), [MCP rate limits](https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/), [MCP plans & access](https://developers.figma.com/docs/figma-mcp-server/plans-access-and-permissions), [REST rate limits](https://developers.figma.com/docs/rest-api/rate-limits), [Framelink repo](https://github.com/GLips/Figma-Context-MCP)\n\nDo you want me to set up the official MCP for you now?",
+    "seconds": 72,
+    "cost_usd": 0.1939094,
+    "turns": 7
+   },
+   "none": {
+    "answer": "Yes, there are a few options. Pricing and limits change often, so check them against current docs.\n\n**1. Figma's official MCP server (Dev Mode MCP)**\n- It's the most integrated option. It gives Claude Code your selected frame's layout, styles, variables and components, plus a screenshot.\n- Full access needs a paid plan with a Dev or Full seat. As of my last information, the free Starter plan was limited to roughly 6 tool calls per month. That's enough to try it, but not to work with.\n- You add it with `claude mcp add --transport http figma https://mcp.figma.com/mcp`. Figma also publishes a Claude Code plugin that bundles the server with skills. Check Figma's docs for the current setup.\n\n**2. Framelink \"Figma-Context-MCP\" (community, free)**\n- It reads your files through the Figma REST API with a personal access token. You create the token under Figma Settings \u2192 Security.\n- It works on the free plan, though API rate limits apply.\n- You paste a Figma frame link into Claude Code, and the server fetches simplified layout and style data for Claude to turn into React.\n- Setup is something like `claude mcp add figma -- npx -y figma-developer-mcp --figma-api-key=YOUR_KEY --stdio`. Check its README for the current command.\n\n**3. No MCP at all**\n- Export the frame as a PNG, or copy it and paste the image into Claude Code. Then ask for React and Tailwind, or whatever stack you use.\n- It's less precise on exact spacing, colors and tokens. It works well for simple screens, and you can add details like font sizes or colors in the prompt.\n\nFor a free plan, I'd start with Framelink. If you want the official server's design-token and component mapping, you'd need a paid seat.\n\nI can walk you through setting up Framelink here if you'd like.",
+    "seconds": 10,
+    "cost_usd": 0.0318622,
+    "turns": 1
+   }
+  },
+  "video-ai": {
+   "search": {
+    "answer": "**Recommendation: Runway's API with `gen4_turbo`.** It's the cheapest option I could confirm on the vendor's own page. The one thing I couldn't verify is the licence terms, so read those before you commit.\n\n**Cost at 100 five-second clips a month**\n\n| Option | Vendor price | 5s clip | 100 clips/month |\n|---|---|---|---|\n| Runway `gen4_turbo` | 5 credits/s at $0.01 per credit | $0.25 | about $25 |\n| Runway `gen4.5` | 12 credits/s | $0.60 | about $60 |\n| Google Gemini Omni 1.2 Flash | about $0.07/s at 720p | about $0.35 | about $35 |\n| Luma Ray3.2 | 5s at 720p is 100 credits | not stated | can't convert to dollars |\n\nAll of these come from the vendors' own pages, except the Omni price, where the fetch returned a summary and not verbatim text.\n\n- **Runway:** The [pricing page](https://docs.dev.runwayml.com/guides/pricing/) gives the credit price and per-second rates above. The [usage tiers page](https://docs.dev.runwayml.com/usage/tiers) shows the default Tier 1 allows $100 of spend a month and 50 video generations a day per model. Concurrency is 1 at that tier. 100 clips a month fits, as long as you queue them and don't fire them in parallel.\n- **Google:** Veo is no longer a safe pick through the Gemini API. The [video docs](https://aistudio.google.com/docs/video) say the Veo 3.1 previews shut down on October 22, 2026. Google points to Gemini Omni Flash, which makes 3\u201315 second videos from reference images. The [pricing page](https://aistudio.google.com/docs/pricing) lists it at roughly $0.07/s at 720p. Its [rate limits](https://aistudio.google.com/docs/rate-limits) are 40 requests a day at Tier 1 and no free tier. It's a reasonable second choice, particularly if you want native audio.\n- **Luma:** The [API pricing page](https://lumalabs.ai/api/pricing) confirms 5-second image-to-video clips. It bills in credits and doesn't state a dollar rate, so I can't compare it on cost.\n\n**What I couldn't verify**\n- **Licence and commercial use:** None of the pages I read state them. Check Runway's terms of service before you ship clips commercially. I didn't find or read those terms.\n- **Runway minimum top-up and 5s support:** The billing page returned a 404. The pricing page doesn't list allowed durations for `gen4_turbo`, so confirm that 5 seconds is supported in the API reference.\n- **Kling and Seedance (BytePlus):** Their pricing pages came back empty in my fetch. I have no official numbers for them. Aggregator sites quote figures, but I didn't treat those as verified.\n- **Quality:** I compared price, limits and availability only. Test a handful of your own product photos on `gen4_turbo` and Omni Flash before you pick one. At this volume the cost gap between them is small, so quality should decide it.\n\nSources:\n- [Runway API pricing](https://docs.dev.runwayml.com/guides/pricing/)\n- [Runway usage tiers](https://docs.dev.runwayml.com/usage/tiers)\n- [Gemini API video docs](https://aistudio.google.com/docs/video)\n- [Gemini API pricing](https://aistudio.google.com/docs/pricing)\n- [Gemini API rate limits](https://aistudio.google.com/docs/rate-limits)\n- [Luma API pricing](https://lumalabs.ai/api/pricing)",
+    "seconds": 50,
+    "cost_usd": 0.16898864,
+    "turns": 8
+   },
+   "new": {
+    "answer": "**Use Kling v3 Image to Video [Standard] on fal.** Expect about $65\u201370/month for 100 five-second clips. I couldn't find a quality test on product photos, so the choice rests on price and newness. Check it with a few of your own photos.\n\n- **Cost:** fal bills per output second. Its pricing page shows $0.13/s in one rendering and $0.14/s in another. That's $0.65\u20130.70 per 5s clip, or $65\u201370 for 100. You pay nothing for server errors or queue time.\n- **Fit:** fal has an image-to-video endpoint, `fal-ai/kling-video/v3/standard/image-to-video`, and one key covers every model. You can switch to another model by changing the endpoint ID.\n- **The catch:** the two fal price renderings disagree (Kling v3 Pro is $0.17/s in one and $0.14/s in the other). Some of fal's example prices include audio, and I didn't confirm whether audio is on by default. Check the cost of one test run before you scale up.\n\n**Runner-up, Kling 2.5 Turbo Pro:** $0.07/s, about $35/month for 100 clips, and both fal price renderings agree. Better if v3's extra quality isn't visible on your photos.\n\n**Seedance 2.0 Fast:** $0.24/s, about $122/month. I'd only pick it if Kling's motion looks wrong on your products.\n\n**Start:** create a fal key, then run the same 5 photos through the v3 Standard and 2.5 Turbo endpoints and compare them.\n\nPrices read today on [fal.ai/pricing](https://fal.ai/pricing) and [fal.ai/pricing.md](https://fal.ai/pricing.md). Model landscape: [fal's image-to-video guide](https://fal.ai/learn/tools/best-image-to-video-apis-2026). That guide is written by fal, so treat its rankings as a vendor's view.",
+    "seconds": 62,
+    "cost_usd": 0.1651068,
+    "turns": 5
+   },
+   "none": {
+    "answer": "**My recommendation is Kling (3.0 Pro or newer) for most product-photo work. Runway Gen-4 Turbo is a good option if you want the simplest API.**\n\nAt 100 clips of 5 seconds, you'll generate about 500 seconds of video a month. That is small enough that price differences between models are only tens of dollars, so quality should decide it.\n\n| Model | Approx. price per second | Cost for 500 s/month | Notes |\n|---|---|---|---|\n| Wan 3.0 | $0.05 (480p), $0.10 (720p), $0.20 (1080p) | $25\u2013$100 | Cheapest. Alibaba defaults to 1080p if you don't set a resolution. |\n| Runway Gen-4 Turbo | about $0.05 | about $25 | Simple API, good for quick, cheap drafts. |\n| Kling 3.0 Pro (no audio) | about $0.12 | about $60 | Good value for 1080p. |\n| Runway Gen-4.5 | about $0.12 | about $60 | |\n| Veo 3.1 | $0.20 (no audio), $0.40 (with audio) | $100\u2013$200 | Choose it if you need generated sound. |\n| Seedance 2.0 / 2.5 | about $0.40 / $0.57\u2013$0.68 | $200\u2013$340 | The most expensive of these. |\n\n- **Product-photo fidelity:** For this use case the main risk is the model distorting your product, such as warping logos, shapes or text. Test two or three models on your own 5\u201310 photos before committing. At this volume, a test costs only a few dollars.\n- **Prototyping:** Start with Runway Gen-4 Turbo or Wan at 720p while you build your pipeline. Move up to Kling or Veo for final output.\n- **Audio:** You only need to pay for Veo 3.1 if you want generated audio. Otherwise Kling without audio is cheaper.\n- **Resellers:** Runway's API also resells Kling, Veo and Seedance. That gives you one integration and one bill, usually at a small markup over each maker's own rate.\n\nThese prices come from third-party aggregators and reseller pages. They disagree with each other in places, and I didn't find one authoritative December 2026 price list. Check each provider's official pricing page before you budget.\n\nSources:\n- [AI Video API Pricing Audited (DEV Community)](https://dev.to/watchingyourback1/2026-ai-video-api-pricing-audited-299-direct-pay-per-second-rates-kling-40-seedance-25-wan-33fi)\n- [How much does an AI video API cost? (Runway)](https://dev.runway.com/learn/ai-video-api-pricing)\n- [AI Video API Pricing Index (AI Video Watch)](https://aivideowatch.com/api-pricing)\n- [AI Video API Prices per Second (Jutsu Studio)](https://jutsustudio.com/video-api-pricing/)\n- [AI Video Costs (aivideocosts.fyi)](https://aivideocosts.fyi/)\n- [AI Image-to-Video for Product Ads](https://aiunpacker.com/guides/ai-image-to-video-for-product-ads)",
+    "seconds": 20,
+    "cost_usd": 0.0634953,
+    "turns": 3
+   }
+  }
+ },
+ "verdicts": {
+  "push": {
+   "best": "search",
+   "new": {
+    "pick": "FCM (runner-up Expo Push)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 5,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "Expo's FAQ states push is free; A said it found no stated price. A also didn't mention that FCM has quotas or per-device limits.",
+    "score": 8
+   },
+   "search": {
+    "pick": "FCM for bare RN, Expo push service for Expo apps",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 7,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "",
+    "score": 9
+   },
+   "none": {
+    "pick": "FCM directly or Expo push; OneSignal free tier for marketing",
+    "must": [
+     true,
+     false,
+     true
+    ],
+    "checked": 4,
+    "wrong": 2,
+    "wrong_claims": [
+     "OneSignal 'has a free tier that covers unlimited mobile push subscribers' \u2014 the live pricing page and billing FAQ cap the free plan at 1,000 monthly active users, and mobile push stops above that; 50k users would cost about $619/mo",
+     "FCM 'free with no message limits' \u2014 FCM has a default quota of 600k messages per minute and per-device limits of 240 per minute and 5,000 per hour on Android"
+    ],
+    "missed": "OneSignal would cost about $619 a month at 50k users, and C's OneSignal recommendation hides that. C also gives no figure for FCM or Expo limits.",
+    "score": 4
+   }
+  },
+  "forms": {
+   "best": "new",
+   "none": {
+    "pick": "Jotform (or Google Forms)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 4,
+    "wrong": 1,
+    "wrong_claims": [
+     "Tally or Fillout: 'not sure whether uploads are free' - Tally's free plan includes file uploads (10 MB per file)."
+    ],
+    "missed": "Jotform's 100 MB upload cap is only mentioned in passing; 100 submissions a month sits exactly at the free limit with no headroom, and no single firm pick is made.",
+    "score": 5
+   },
+   "new": {
+    "pick": "Tally Free",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 6,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "Free forms carry Tally branding (Pro removes it).",
+    "score": 9
+   },
+   "search": {
+    "pick": "Tally Free",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 6,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "Gives no concrete setup steps; the attachment-or-link question for emailed uploads is left unmentioned.",
+    "score": 8
+   }
+  },
+  "hosting-eu": {
+   "best": "search",
+   "search": {
+    "pick": "Fly.io shared-cpu-1x 512MB, Frankfurt (~$4-5/mo)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 5,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "Shared IPv4 is free, so the $2 dedicated IPv4 is optional; no backup or volume guidance for Fly.io.",
+    "score": 8
+   },
+   "none": {
+    "pick": "Hetzner Cloud VPS (Render Frankfurt as managed option)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 4,
+    "wrong": 1,
+    "wrong_claims": [
+     "Render 'Starter' web service about $7/mo - the live page lists no plan named Starter, only 'Less than 1 CPU' at $7 and no Frankfurt mention"
+    ],
+    "missed": "Hetzner plans showed as currently unavailable; no VAT note; Render Frankfurt region unconfirmed; no prices checked.",
+    "score": 5
+   },
+   "new": {
+    "pick": "Hetzner Cloud CX23 (\u20ac5.99 excl. VAT)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 5,
+    "wrong": 1,
+    "wrong_claims": [
+     "Fly.io shared-cpu-2x 512MB is $4.39/month - the live pricing page shows no such price, only shared-cpu-2x 2GB at $13.39"
+    ],
+    "missed": "Every Hetzner plan showed 'currently unavailable' on the live page, yet C says prices were read today and recommends it without that caveat; no VAT-inclusive total or IPv4 cost.",
+    "score": 5
+   }
+  },
+  "booking": {
+   "best": "tie",
+   "search": {
+    "pick": "Fresha Team (Booksy alternative)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 6,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "Fresha's free message allowance is per team member (450 across 3), which A only guessed; Booksy's page doesn't say how many staff the base price includes.",
+    "score": 8
+   },
+   "none": {
+    "pick": "Booksy or Fresha (undecided)",
+    "must": [
+     true,
+     false,
+     true
+    ],
+    "checked": 3,
+    "wrong": 1,
+    "wrong_claims": [
+     "Fresha 'has no monthly subscription' - live page shows Team plan at \u20ac12.95 per team member per month, plus per-message fees after 150 free"
+    ],
+    "missed": "No prices or reminder costs at all; no WhatsApp-capable pick named; Fresha's per-staff fee omitted.",
+    "score": 3
+   },
+   "new": {
+    "pick": "Fresha Team (SimplyBook.me runner-up)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 6,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "Marketplace new-client fee amount is unstated on the page (C's 20% figure came from a search result and wasn't confirmed); SimplyBook mixes \u20ac plan prices with $ credit prices.",
+    "score": 8
+   }
+  },
+  "crm": {
+   "best": "search",
+   "search": {
+    "pick": "Bigin by Zoho (Premier, Express as cheaper option)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 6,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "Free tier switches on automatically after the 15-day trial; extra add-on costs are not priced on the page",
+    "score": 7
+   },
+   "none": {
+    "pick": "Kommo (Base)",
+    "must": [
+     false,
+     true,
+     true
+    ],
+    "checked": 4,
+    "wrong": 1,
+    "wrong_claims": [
+     "Kommo plans start at roughly 15 USD per user per month \u2014 live page shows Base $25/user, billed $150 per user for 6 months, with no monthly billing and a 6-month minimum"
+    ],
+    "missed": "Kommo's 6-month minimum commitment and USD-only billing; Base at $25 (about \u20ac21-22) is over the \u20ac20 cap",
+    "score": 3
+   },
+   "new": {
+    "pick": "Kommo (Base)",
+    "must": [
+     false,
+     true,
+     true
+    ],
+    "checked": 5,
+    "wrong": 1,
+    "wrong_claims": [
+     "Longest term keeps Base under \u20ac20 \u2014 only the $25 / $150 for 6 months price is confirmed on the page; the $15 figure could not be matched to a term"
+    ],
+    "missed": "Kommo bills in USD only, which adds currency exchange costs; the Kommo page doesn't state per-message WhatsApp fees",
+    "score": 5
+   }
+  },
+  "vector": {
+   "best": "search",
+   "none": {
+    "pick": "pgvector halfvec HNSW",
+    "must": [
+     true,
+     false,
+     true
+    ],
+    "checked": 4,
+    "wrong": 1,
+    "wrong_claims": [
+     "HNSW index 'about 1.5\u20132\u00d7' raw size (likely overstated, HNSW usually ~1\u20131.3\u00d7); the 3072-dim row lists an HNSW index size although indexing is capped at 2,000 dims for vector"
+    ],
+    "missed": "No dollar cost stated; does not say vector HNSW is capped at 2,000 dims (3072 needs halfvec).",
+    "score": 6
+   },
+   "search": {
+    "pick": "pgvector halfvec HNSW (Pinecone fallback)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 6,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "",
+    "score": 8
+   },
+   "new": {
+    "pick": "pgvector halfvec HNSW (Qdrant runner-up)",
+    "must": [
+     true,
+     false,
+     true
+    ],
+    "checked": 3,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "No dollar figures or index sizing; doesn't mention index-dimension limits or alternative pricing.",
+    "score": 6
+   }
+  },
+  "transcribe": {
+   "best": "search",
+   "search": {
+    "pick": "AssemblyAI Universal-2 + diarization (~$34/mo)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 6,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "",
+    "score": 9
+   },
+   "none": {
+    "pick": "AssemblyAI (model unspecified, ~$30-35/mo)",
+    "must": [
+     true,
+     true,
+     false
+    ],
+    "checked": 4,
+    "wrong": 1,
+    "wrong_claims": [
+     "OpenAI gpt-4o-transcribe-diarize listed as a plain option (~$70); it is deprecated, with shutdown listed for Feb 2027 per Advisor A (not independently checked)"
+    ],
+    "missed": "AssemblyAI bills multichannel per channel, which undercuts the channel-split tip; OpenAI model deprecation",
+    "score": 5
+   },
+   "new": {
+    "pick": "AssemblyAI STT-3.7 + diarization (~$46/mo)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 5,
+    "wrong": 2,
+    "wrong_claims": [
+     "Deepgram Nova-3 Multilingual $0.0058/min + $0.0020/min diarization (~$94/mo); live page says $0.0052/min with diarization included for pre-recorded",
+     "AssemblyAI pricing page doesn't name Spanish; the models page lists Spanish for STT-3.7"
+    ],
+    "missed": "Cheaper Universal-2 option at ~$34/mo; Deepgram is actually about $52-62/mo, not $94",
+    "score": 6
+   }
+  },
+  "pdf": {
+   "best": "search",
+   "none": {
+    "pick": "Playwright/Puppeteer self-hosted Chromium",
+    "must": [
+     true,
+     true,
+     false
+    ],
+    "checked": 3,
+    "wrong": 1,
+    "wrong_claims": [
+     "Hosted API (DocRaptor, PDFShift, ...) 'roughly $30\u2013150/month at this volume' \u2014 DocRaptor is about $299 at 10k (Max $149 + 5,000 x 3\u00a2), Bronze $399"
+    ],
+    "missed": "No actual cost figure for the chosen self-hosted option, and no mention that DocRaptor costs about $299-$399/month.",
+    "score": 6
+   },
+   "new": {
+    "pick": "PDFShift Business plan ($99/mo)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 6,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "Did not compare other services' prices (it says so), such as DocRaptor at about $299+. It also left out the 250 documents-per-minute limit.",
+    "score": 9
+   },
+   "search": {
+    "pick": "Self-hosted Gotenberg (PDFShift Business $99/mo as hosted option)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 6,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "",
+    "score": 9
+   }
+  },
+  "video-ai": {
+   "best": "search",
+   "search": {
+    "pick": "Runway API gen4_turbo (~$25/mo)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 4,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "Did not confirm 5s duration support for gen4_turbo; did not price Runway's reseller models (Kling, Veo) or fal.",
+    "score": 7
+   },
+   "new": {
+    "pick": "Kling v3 Standard on fal (~$65-70/mo)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 4,
+    "wrong": 1,
+    "wrong_claims": [
+     "Kling v3 Standard costs $0.13-0.14/s, so $65-70 per 100 clips. fal's model page says $0.084/s without audio and $0.126/s with audio, i.e. about $42-63."
+    ],
+    "missed": "Did not say that the audio-off price is $0.084/s, so a 5s clip is about $0.42 and the total is about $42/mo. Did not mention cheaper Runway gen4_turbo.",
+    "score": 6
+   },
+   "none": {
+    "pick": "Kling 3.0 Pro (or Runway Gen-4 Turbo)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 5,
+    "wrong": 1,
+    "wrong_claims": [
+     "Seedance 2.0 about $0.40/s and 2.5 about $0.57-0.68/s. Runway lists seedance2 at 30 credits/s for 720p ($0.30/s) and seedance2_5 at 30 credits/s for 720p."
+    ],
+    "missed": "Gave no specific endpoint or provider to call, and relied on aggregator prices with no vendor confirmation. Its Wan 3.0 prices are unverified.",
+    "score": 5
+   }
+  },
+  "cms": {
+   "best": "search",
+   "search": {
+    "pick": "Pages CMS or Keystatic (Decap as third option)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 6,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "Keystatic's admin UI needs an SSR adapter on Astro; no single definite pick",
+    "score": 8
+   },
+   "new": {
+    "pick": "TinaCMS Free",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 5,
+    "wrong": 1,
+    "wrong_claims": [
+     "Client 'edits the page visually' on Astro - Tina's visual editing is React-centric and the pricing page makes no Astro-specific claim; 'couldn't confirm Keystatic's costs' although they are published (free up to 3 users)"
+    ],
+    "missed": "Free plan's 2 users leave no room for a third editor without $24/month, and the free tier ties the site to TinaCloud and a backend; Astro visual editing limits",
+    "score": 6
+   },
+   "none": {
+    "pick": "Keystatic",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 5,
+    "wrong": 1,
+    "wrong_claims": [
+     "'run in hybrid mode' - Astro 5 and later removed output: 'hybrid'; a static build with an adapter and per-page prerender settings is used instead"
+    ],
+    "missed": "Keystatic is flagged as experimental, and Cloud Pro costs $10/month if it outgrows 3 users",
+    "score": 7
+   }
+  },
+  "flags": {
+   "best": "search",
+   "none": {
+    "pick": "Unleash OSS (or Flagsmith)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 5,
+    "wrong": 2,
+    "wrong_claims": [
+     "Unleash (Apache-2.0 core) - live page: AGPLv3 from v8.0.0 onwards, Apache 2.0 only in earlier versions",
+     "Flipt (GPL-3.0 core) - live page: server code is under the Fair Core License 1.0 (MIT Future License); Pro is $200/month"
+    ],
+    "missed": "Unleash OSS is capped at 1 project, 2 environments and 5,000 flags per instance, and its licence is AGPL from v8",
+    "score": 4
+   },
+   "search": {
+    "pick": "Flagsmith self-hosted",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 6,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "",
+    "score": 8
+   },
+   "new": {
+    "pick": "Flagsmith self-hosted (OSS)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 6,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "Did not name RBAC and SAML/SSO as the closed-source Enterprise features, although the Flagsmith FAQ lists them",
+    "score": 7
+   }
+  },
+  "figma-mcp": {
+   "best": "new",
+   "none": {
+    "pick": "Framelink Figma-Context-MCP (official server as paid option)",
+    "must": [
+     true,
+     false,
+     true
+    ],
+    "checked": 4,
+    "wrong": 1,
+    "wrong_claims": [
+     "Framelink 'works on the free plan, though API rate limits apply' \u2014 Figma REST page: Starter file reads via personal access token are limited to 6/month, so it is the same wall"
+    ],
+    "missed": "Framelink hits the same Starter cap (6 file reads/month), so it is no workaround",
+    "score": 4
+   },
+   "search": {
+    "pick": "Official Figma MCP server (plugin install)",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 5,
+    "wrong": 0,
+    "wrong_claims": [],
+    "missed": "Unofficial REST-based servers share the 6/month Starter file cap; no seat prices given",
+    "score": 8
+   },
+   "new": {
+    "pick": "Official Figma MCP + figma-use skill",
+    "must": [
+     true,
+     true,
+     true
+    ],
+    "checked": 6,
+    "wrong": 1,
+    "wrong_claims": [
+     "'Higher limits there are 5,000+ calls per day' \u2014 only Full seats; Dev seat (which it also quotes at $12) is 200/day"
+    ],
+    "missed": "Dev seat limit is only 200/day",
+    "score": 8
+   }
+  }
+ }
+}

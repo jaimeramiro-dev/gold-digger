@@ -1,3 +1,34 @@
+# Against Claude told to search — 2026-12-24
+
+**The skill loses this comparison.** The test below this one compared it with Claude simply asked
+the question, which could search the web but answered from memory. This one adds Claude alone with
+one extra instruction: search first, check prices, limits and licences on the vendors' own pages,
+and link them (`--arm search`).
+
+Same 12 `test` decisions, three runs each, same model (Sonnet), all three judged together and blind
+by Claude. Run 1 reuses the first two columns' answers from 2026-12-23.
+
+| 36 answers each | Claude, just asked | Gold Digger | Claude, told to search |
+| --- | --- | --- | --- |
+| meets every stated constraint | 15 | 27 | **33** |
+| score out of 10 | 4.9 | 6.9 | **7.7** |
+| wrong claims, of those checked | 32 of 138 | 20 of 177 | **1 of 198** |
+| preferred by the judge (2 ties) | 0 | 10 | **24** |
+| words | 376 | **264** | 565 |
+| median seconds | **10** | 42 | 47 |
+| cost per answer | **$0.03** | $0.17 | $0.20 |
+
+Constraints met per run: 6, 5, 4 (just asked); 8, 10, 9 (Gold Digger); 11, 12, 10 (told to search).
+
+What the skill still does better is brevity. Its usual failures were misread price tables (a plan
+or a rate from the wrong column), a missing size or cost for the user's volume, and claims that a
+page did not confirm something it states.
+
+These 12 decisions have now been studied for their failures, so they can no longer serve as a
+held-out test. The next version needs new ones.
+
+---
+
 # Final answers — 2026-12-23
 
 What this measures: the recommendation a person actually receives, not the search results behind
@@ -27,6 +58,9 @@ Read these with care:
 
 - 12 decisions, one run and one judge per comparison. The same answers get slightly different
   verdicts from one judging to the next (5 and 3 wrong claims above are the same answers).
+- Claude alone was allowed to search the web but never did: it answered all 12 from memory. This
+  shows what you get by just asking, not what Claude can do when told to search. That comparison
+  (`--arm search`) is the section above.
 - The rate of wrong claims is about the same as Claude alone. The gain over Claude alone is in
   meeting the constraints and committing to one priced pick, not in making fewer mistakes.
 - The new version costs about five times more per answer than Claude alone, and is slower: most
