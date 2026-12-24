@@ -71,7 +71,7 @@ So Gold Digger has one hard rule: **the model's memory is never a source.** Ever
 
 And the skill *is* the routine: same sources, same bar, same honesty, every run.
 
-Measured on 12 held-out buying decisions, blind-judged against live vendor pages: its pick met every stated constraint in 11 of 12, against 5 of 12 for Claude alone, which could search the web but answered from memory every time. It costs more per answer (about $0.17 against $0.03) and takes longer. It's a small test; [method, losses and raw answers](eval/RESULTS.md).
+Measured on 12 buying decisions, three runs each, blind-judged against live vendor pages: its pick met every stated constraint in 27 of 36 answers, against 15 of 36 for Claude just asked the question. But Claude explicitly told to check vendors' live pages did better than this skill: 33 of 36, with fewer wrong claims. Closing that gap is the current work; [method and raw answers](eval/RESULTS.md).
 
 ## Install
 
