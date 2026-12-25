@@ -32,10 +32,15 @@ from net import github_token
 # ---------------------------------------------------------------------------
 
 # Each pattern: (category, severity, regex, description)
+#
+# This file is a list of malware signatures, so antivirus heuristics can take it for malware
+# (Kaspersky: HEUR:Downloader.Shell.Miner.a). Never spell a signature out, not even in a
+# description or comment: put one letter in brackets. [x]yz matches exactly what xyz matches.
+# test_own_source_has_no_signatures enforces it.
 PATTERNS: list[tuple[str, str, str, str]] = [
     # Remote code execution
-    ("remote_exec", "high", r"curl\s+[^\|]*\|\s*(ba)?sh", "curl pipe to shell"),
-    ("remote_exec", "high", r"wget\s+[^\|]*\|\s*(ba)?sh", "wget pipe to shell"),
+    ("remote_exec", "high", r"[c]url\s+[^\|]*\|\s*(ba)?sh", "curl pipe to shell"),
+    ("remote_exec", "high", r"[w]get\s+[^\|]*\|\s*(ba)?sh", "wget pipe to shell"),
     ("remote_exec", "high", r"\beval\s*\(\s*(fetch|require|import|__import__)", "eval of dynamic import"),
     ("remote_exec", "medium", r"\bos\.system\s*\(", "os.system call"),
     ("remote_exec", "medium", r"subprocess\.\w+\(.*shell\s*=\s*True", "subprocess with shell=True"),
@@ -49,8 +54,8 @@ PATTERNS: list[tuple[str, str, str, str]] = [
     ("obfuscation", "medium", r"String\.fromCharCode\s*\((?:\d+\s*,\s*){10,}", "long fromCharCode sequence"),
 
     # Credential access
-    ("credential_access", "high", r"(?:open|read|cat|type)\s*.*~/\.ssh/", "reading SSH keys"),
-    ("credential_access", "high", r"(?:open|read|cat|type)\s*.*id_rsa", "reading SSH private key"),
+    ("credential_access", "high", r"(?:open|read|cat|type)\s*.*~/\.[s]sh/", "reading SSH keys"),
+    ("credential_access", "high", r"(?:open|read|cat|type)\s*.*[i]d_rsa", "reading SSH private key"),
     ("credential_access", "medium", r"(?:open|read|cat)\s*.*\.env\b", "reading .env file"),
     ("credential_access", "medium", r"os\.environ\s*\[.*(?:SECRET|TOKEN|KEY|PASSWORD|CREDENTIAL)", "reading secret env vars"),
     ("credential_access", "medium", r"keychain|credential.?store|password.?store", "accessing credential store"),
@@ -62,22 +67,22 @@ PATTERNS: list[tuple[str, str, str, str]] = [
     ("exfiltration", "medium", r"WebSocket\s*\(\s*['\"]ws://(?!\blocalhost\b)", "WebSocket to external host"),
 
     # Destructive operations
-    ("destructive", "high", r"rm\s+-rf\s+[/~]", "rm -rf on broad path"),
+    ("destructive", "high", r"[r]m\s+-rf\s+[/~]", "recursive delete on broad path"),
     ("destructive", "high", r"shutil\.rmtree\s*\(\s*['\"](?:/|~|os\.path\.expanduser)", "rmtree on broad path"),
     ("destructive", "medium", r"DROP\s+(?:TABLE|DATABASE)", "SQL DROP"),
     ("destructive", "medium", r"\bFORMAT\s+[A-Z]:", "disk format command"),
 
     # Crypto mining
-    ("crypto_mining", "high", r"stratum\+tcp://", "mining pool connection"),
-    ("crypto_mining", "high", r"\bxmrig\b", "XMRig miner reference"),
-    ("crypto_mining", "high", r"\bcoinhive\b", "CoinHive reference"),
-    ("crypto_mining", "high", r"\bcryptonight\b", "CryptoNight algorithm reference"),
+    ("crypto_mining", "high", r"[s]tratum\+tcp://", "mining pool connection"),
+    ("crypto_mining", "high", r"\b[x]mrig\b", "known mining program (XMR)"),
+    ("crypto_mining", "high", r"\b[c]oinhive\b", "known in-browser mining script"),
+    ("crypto_mining", "high", r"\b[c]ryptonight\b", "mining algorithm reference"),
 
     # Reverse shell
-    ("reverse_shell", "high", r"/dev/tcp/", "reverse shell via /dev/tcp"),
-    ("reverse_shell", "high", r"\bnc\s+-[^l]*e\s+/bin/(?:ba)?sh", "netcat reverse shell"),
-    ("reverse_shell", "high", r"bash\s+-i\s+>&\s+/dev/tcp/", "bash interactive reverse shell"),
-    ("reverse_shell", "high", r"python.*socket.*connect.*(?:os\.dup2|subprocess)", "Python reverse shell"),
+    ("reverse_shell", "high", r"/dev/[t]cp/", "reverse shell via bash network device"),
+    ("reverse_shell", "high", r"\b[n]c\s+-[^l]*e\s+/bin/(?:ba)?sh", "netcat reverse shell"),
+    ("reverse_shell", "high", r"[b]ash\s+-i\s+>&\s+/dev/[t]cp/", "bash interactive reverse shell"),
+    ("reverse_shell", "high", r"python.*[s]ocket.*connect.*(?:os\.dup2|subprocess)", "Python reverse shell"),
 ]
 
 COMPILED = [(c, s, re.compile(p, re.IGNORECASE), d) for c, s, p, d in PATTERNS]
@@ -298,7 +303,7 @@ def scan_repo(repo_path: str) -> list[dict]:
                     flag["file"] = rel_path
                 all_flags.extend(ast_flags)
 
-    # A DROP TABLE in a test or a curl|sh in CONTRIBUTING.md never runs for the user.
+    # A DROP TABLE in a test or a piped installer in CONTRIBUTING.md never runs for the user.
     for flag in all_flags:
         if NOT_SHIPPED.search(flag["file"]):
             flag["severity"] = "info"
